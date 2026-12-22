@@ -1,0 +1,23 @@
+{% extends "seller_base.html" %}
+{% block title %}方案｜收成{% endblock %}
+{% block main %}
+<div class="stack">
+  <section class="card stack"><div class="row between"><h1>{{ PLAN_NAMES.get(shop.plan, shop.plan) if paid_plan else '免費版' }}</h1>
+      <p class="soft">{% if paid_plan %}用到 {{ shop.plan_until|local('%Y/%m/%d') }}{% else %}本月 {{ quota_used }}/{{ plans.FREE_ORDERS }} 張單{% endif %}</p></div>
+    <h2>這個月它幫你做了什麼</h2>
+    <dl class="score"><div><dt>收到的貨款</dt><dd>${{ month.received|money }}</dd></div>
+      <div><dt>提醒後付清</dt><dd>${{ month.after_reminder|money }}</dd></div>
+      <div><dt>老客人回購</dt><dd>${{ month.rebuy|money }}</dd></div>
+      <div><dt>省下抄單時間</dt><dd>約 {{ month.hours }} 小時</dd></div></dl>
+    <p class="small soft">時間以每張單 3 分鐘估計。</p></section>
+  {% if invoice %}<section class="card stack"><h2>待付款：{{ plans.PLANS[invoice.plan].name }}方案 ${{ invoice.amount|money }}</h2>
+    <dl class="facts"><dt>匯到</dt><dd>{{ bank.name }} {{ bank.account }}</dd><dt>備註填</dt><dd>{{ invoice.code }}</dd></dl>
+    <form method="post" action="/app/plan/last5" class="row"><label>你的帳號後五碼<input name="last5" inputmode="numeric" maxlength="5" value="{{ invoice.last5 }}" required></label><button class="main">送出</button></form></section>{% endif %}
+  <section class="stack-s"><h2>{{ '換個方案' if invoice else '升級或續約' }}</h2><div class="prices">{% for p in plans.PLANS.values() %}
+    <form method="post" class="card stack-s"><h3>{{ p.name }}</h3><p class="big">${{ p.amount|money }}</p><p class="soft">{{ p.days }} 天，訂單不限。{{ p.pitch }}</p>
+      <input type="hidden" name="plan" value="{{ p.key }}"><button>選這個</button></form>{% endfor %}</div></section>
+  <section class="card stack-s"><h2>推薦朋友，兩邊各多 {{ plans.REFERRAL_DAYS }} 天</h2><p class="soft">朋友用這個連結註冊，第一次付款後自動加上。</p>
+    <p class="copy" id="invite">{{ invite }}</p><button type="button" data-copy="invite">複製連結</button></section>
+  {% if history %}<section class="card"><h2>付款紀錄</h2><ul class="list">{% for i in history %}<li class="row between"><span>{{ i.paid_at|local('%Y/%m/%d') }}　{{ plans.PLANS[i.plan].name }}</span><span class="amount">${{ i.amount|money }}</span></li>{% endfor %}</ul></section>{% endif %}
+</div>
+{% endblock %}

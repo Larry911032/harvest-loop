@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}站長｜收成{% endblock %}
+{% block body %}
+<header class="top"><div class="wrap"><a class="brand" href="/admin">收成 站長</a><nav><a href="/admin/support">客服</a><a href="/app">我的店</a><form method="post" action="/logout"><button>登出</button></form></nav></div></header>
+<main class="wrap stack">
+  {% if flash %}<p class="flash {{ 'bad' if flash[1] }}" role="status">{{ flash[0] }}</p>{% endif %}
+  <section class="card stack"><div><p class="soft small">每月經常性收入</p><p class="big">${{ numbers.mrr|money }}</p></div>
+    <dl class="score"><div><dt>付費中</dt><dd>{{ numbers.paying }} 家</dd></div><div><dt>累計收入</dt><dd>${{ numbers.revenue|money }}</dd></div>
+      <div><dt>幫店家收到的貨款</dt><dd>${{ numbers.gmv|money }}</dd></div></dl></section>
+  <section class="card"><h2>從註冊到付費，掉在哪一步</h2><div class="scroll"><table><tbody>
+    {% for label, n in [('註冊', numbers.shops), ('成立過訂單', numbers.used), ('收到過貨款', numbers.collected), ('付過錢', numbers.paid_ever)] %}
+    <tr><td>{{ label }}</td><td class="r">{{ n }} 家</td><td class="r">{{ (n / numbers.shops * 100)|round|int if numbers.shops else 0 }}%</td></tr>{% endfor %}</tbody></table></div></section>
+  <form method="post" action="/admin/import" enctype="multipart/form-data" class="card stack-s"><h2>匯入平台的銀行明細</h2>
+    <div class="row"><input type="file" name="file" accept=".csv" required aria-label="平台銀行明細" class="narrow"><button class="main">對帳並開通</button></div></form>
+  {% if deposits %}<section class="card"><h2>不確定的匯款</h2><ul class="list">{% for d in deposits %}<li class="stack-s">
+    <p><span class="amount">${{ d.amount|money }}</span>　{{ d.day }}　{{ d.last5 }}　{{ d.memo }}</p><p class="soft">{{ d.reason }}{% for t in d.targets %}{% if t in by_id %}　{{ by_id[t].name }} {{ by_id[t].code }}{% endif %}{% endfor %}</p>
+    <div class="row">{% if d.targets %}<form method="post" action="/admin/deposits/{{ d.id }}/settle">{% for t in d.targets %}<input type="hidden" name="invoice_id" value="{{ t }}">{% endfor %}<button class="main">對，開通</button></form>{% endif %}
+      <form method="post" action="/admin/deposits/{{ d.id }}/ignore"><button class="quiet">略過</button></form></div></li>{% endfor %}</ul></section>{% endif %}
+  <section class="card"><h2>帳單</h2><div class="scroll"><table><thead><tr><th>編號</th><th>店家</th><th>方案</th><th class="r">金額</th><th>後五碼</th><th>狀態</th></tr></thead><tbody>
+    {% for i in invoices %}<tr><td>{{ i.code }}</td><td>{{ i.name }}</td><td>{{ plans.PLANS[i.plan].name }}</td><td class="r">${{ i.amount|money }}</td><td>{{ i.last5 or '還沒填' }}</td>
+      <td><span class="tag {{ 'paid' if i.status == 'paid' else 'awaiting' }}">{{ '已付' if i.status == 'paid' else '待付款' }}</span></td></tr>{% else %}<tr><td colspan="6" class="soft">還沒有帳單</td></tr>{% endfor %}</tbody></table></div></section>
+  <section class="card"><h2>店家</h2><div class="scroll"><table><thead><tr><th>店名</th><th>方案</th><th>到期</th><th class="r">成立訂單</th></tr></thead><tbody>
+    {% for s in shops %}<tr><td>{{ s.name }}</td><td>{{ PLAN_NAMES.get(s.plan, s.plan) if plans.is_paid(s) else '免費版' }}</td><td>{{ s.plan_until|local('%Y/%m/%d') }}</td><td class="r">{{ s.orders }}</td></tr>{% endfor %}</tbody></table></div></section>
+</main>
+{% endblock %}

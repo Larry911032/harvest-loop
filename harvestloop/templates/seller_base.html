@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block body %}
+<header class="top"><div class="wrap">
+  <a class="brand" href="/app">收成</a><span class="small">{{ shop.name }}</span>
+  <nav aria-label="其他頁面">
+    <a href="/app" {% if stage == 'today' %}aria-current="page"{% endif %}>今天</a>
+    <a href="/app/orders" {% if stage == 'orders' %}aria-current="page"{% endif %}>訂單</a>
+    <a href="/app/products" {% if stage == 'products' %}aria-current="page"{% endif %}>商品</a>
+    <a href="/app/settings" {% if stage == 'settings' %}aria-current="page"{% endif %}>設定</a>
+    <a href="/app/plan" {% if stage == 'plan' %}aria-current="page"{% endif %}>方案</a>
+    <a href="/app/help" {% if stage == 'help' %}aria-current="page"{% endif %}>客服{% if unread %}<span class="dot">{{ unread }}</span>{% endif %}</a>
+    {% if shop.is_admin %}<a href="/admin">站長</a>{% endif %}
+    <form method="post" action="/logout"><button>登出</button></form>
+  </nav>
+</div></header>
+<nav class="loop" aria-label="訂單流程"><ol class="wrap">
+  {% for key, label, unit in [('inbox','收單','待確認'),('money','收款','待收'),('ship','出貨','待寄'),('rebuy','回購','可邀請')] %}
+  <li><a href="/app/{{ key }}" {% if stage == key %}aria-current="page"{% endif %}>
+    <b>{{ label }}</b><strong>{{ loop_data[key].count }}</strong>
+    <span>{% if key == 'rebuy' %}位{{ unit }}{% else %}<i>{{ unit }} </i>${{ loop_data[key].amount|money }}{% endif %}</span></a></li>
+  {% endfor %}
+</ol></nav>
+<main class="wrap">
+  {% if flash %}<p class="flash {{ 'bad' if flash[1] }}" role="status">{{ flash[0] }}</p>{% endif %}
+  {% if not paid_plan and quota_used >= plans.FREE_ORDERS * 0.8 %}
+  <p class="flash bad">免費版本月已用 {{ quota_used }}/{{ plans.FREE_ORDERS }} 張單。<a href="/app/plan">看方案</a></p>{% endif %}
+  {% block main %}{% endblock %}
+</main>
+{% endblock %}

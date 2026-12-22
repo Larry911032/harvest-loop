@@ -1,0 +1,43 @@
+{% extends "seller_base.html" %}
+{% block title %}{{ order.code or '訂單' }}｜收成{% endblock %}
+{% block main %}
+<div class="cols side">
+  <div class="stack">
+    <div class="row"><h1>{{ order.code or '已刪除的草稿' }}</h1><span class="tag {{ order.status }}">{{ STATUS[order.status] }}</span></div>
+    {% if order.status == 'awaiting' %}
+    <section class="card stack-s"><h2>傳給客人</h2><p class="copy" id="say">{{ order.say_reminder if order.reminders else order.say_confirmed }}</p>
+      {% if not shop.bank_account %}<p class="flash bad">你還沒填收款帳號，客人不知道要匯去哪。<a href="/app/settings">去設定</a></p>{% endif %}
+      <button data-copy="say" type="button" class="main">複製訊息</button></section>
+    {% elif order.status == 'shipped' %}
+    <section class="card stack-s"><h2>傳給客人</h2><p class="copy" id="say">{{ order.say_shipped }}</p>
+      <button data-copy="say" type="button" class="main">複製訊息</button></section>{% endif %}
+    <section class="card"><table><tbody>
+      {% for l in order.lines %}<tr><td>{{ l.name }}</td><td class="r">{{ l.price|money }} × {{ l.qty }}</td><td class="r">${{ (l.price * l.qty)|money }}</td></tr>{% endfor %}
+      <tr><td>運費</td><td></td><td class="r">${{ order.shipping|money }}</td></tr>
+      <tr><td><b>總共</b></td><td></td><td class="r"><b>${{ order.total|money }}</b></td></tr>
+      {% if order.received and order.due %}<tr><td>已收</td><td></td><td class="r">${{ order.received|money }}</td></tr>
+      <tr><td><b>還差</b></td><td></td><td class="r"><b>${{ order.due|money }}</b></td></tr>{% endif %}
+    </tbody></table></section>
+    {% if body %}<section class="stack-s"><h2>客人原本說</h2><p class="said">{{ body }}</p></section>{% endif %}
+    <section class="stack-s"><h2>紀錄</h2><ul class="list small">{% for e in events %}
+      <li>{{ e.at|local }}　{{ EVENTS.get(e.kind, e.kind) }}{% if e.detail %}：{{ e.detail }}{% endif %}</li>{% endfor %}</ul></section>
+  </div>
+  <aside class="stack">
+    <dl class="card facts"><dt>收件人</dt><dd>{{ order.name }}</dd><dt>電話</dt><dd>{{ order.phone or '沒留' }}</dd>
+      <dt>{{ '取貨' if order.delivery == 'pickup' else '地址' }}</dt><dd>{{ '自取' if order.delivery == 'pickup' else order.address }}</dd>
+      {% if order.ship_date %}<dt>到貨</dt><dd>{{ order.ship_date }}</dd>{% endif %}
+      {% if order.note %}<dt>備註</dt><dd>{{ order.note }}</dd>{% endif %}
+      <dt>後五碼</dt><dd>{{ order.last5 or '還沒填' }}</dd></dl>
+    {% set act = '/app/orders/' ~ order.id %}
+    {% if order.status == 'awaiting' %}
+    <form method="post" action="{{ act }}/last5" class="card stack-s"><label>客人說的後五碼<input name="last5" inputmode="numeric" maxlength="5" value="{{ order.last5 }}" required></label><button>儲存後五碼</button></form>
+    <form method="post" action="{{ act }}/cash"><button data-ask="確定已經收到 {{ order.due }} 元？">收到現金，記為已付</button></form>
+    {% if order.received %}<form method="post" action="{{ act }}/unsettle"><button>對錯了，拿掉款項</button></form>{% else %}
+    <form method="post" action="{{ act }}/cancel"><button class="quiet" data-ask="取消 {{ order.code }}？庫存會加回去。">取消訂單</button></form>{% endif %}
+    {% elif order.status == 'paid' %}
+    <form method="post" action="{{ act }}/ship" class="card stack-s"><label>物流單號（可不填）<input name="tracking"></label><button class="main">標記已出貨</button></form>
+    <form method="post" action="{{ act }}/unsettle"><button>對錯了，拿掉款項</button></form>
+    <form method="post" action="{{ act }}/refund"><button class="quiet" data-ask="這裡只做記錄，錢要你自己退給客人。確定標記退款？">標記已退款</button></form>{% endif %}
+  </aside>
+</div>
+{% endblock %}

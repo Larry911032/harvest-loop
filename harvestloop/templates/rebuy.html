@@ -1,0 +1,16 @@
+{% extends "seller_base.html" %}
+{% block title %}回購｜收成{% endblock %}
+{% block main %}
+<div class="stack">
+  <section class="card stack-s"><h2>可以邀請的老客人（{{ people|length }}）</h2>
+    <p class="soft">上次出貨滿三週、手上沒有進行中的單，而且沒說過不要通知的客人。</p>
+    {% if people %}<ul class="list">{% for p in people %}<li class="stack-s">
+      <div class="row between"><p><b>{{ p.name }}</b>　買過 {{ p.times }} 次，共 ${{ p.spent|money }}</p><p class="small soft">上次出貨 {{ p.last_at|local('%m/%d') }}</p></div>
+      <details><summary>看訊息</summary><p class="copy" id="p{{ p.id }}">{{ p.say }}</p></details>
+      <div class="row"><button type="button" class="main" data-copy="p{{ p.id }}">複製邀請訊息</button>
+        <form method="post" action="/app/rebuy/{{ p.id }}"><button>已經傳了</button></form></div>
+    </li>{% endfor %}</ul>{% else %}<p>目前沒有。出貨三週後，客人會出現在這裡。</p>{% endif %}</section>
+  {% if done %}<section class="card stack-s"><h2>回購帶來的訂單</h2><ul class="list">{% for o in done %}
+    <li class="row between"><p><a href="/app/orders/{{ o.id }}">{{ o.code }}</a>　{{ o.name }}</p><span class="amount">${{ o.total|money }}</span></li>{% endfor %}</ul></section>{% endif %}
+</div>
+{% endblock %}

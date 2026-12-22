@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="zh-Hant-TW"><head><meta charset="utf-8"><title>收成擴充功能設定</title><link rel="stylesheet" href="ui.css"></head>
+<body><main>
+  <h1>連到你的收成</h1>
+  <p>在收成的「設定」最下面按「產生連線代碼」，把網址和代碼貼過來。</p>
+  <label>網址<input type="text" id="site" placeholder="https://" autocomplete="off" spellcheck="false"></label>
+  <label>連線代碼<input type="password" id="token" autocomplete="off"></label>
+  <div class="note"><label class="check"><input type="checkbox" id="agreed"><span>我了解：只有在我按下按鈕或選單時，選取的文字或框選的畫面（可能有客人的姓名、電話、地址）會傳到上面這個網址，用來整理訂單。</span></label></div>
+  <div><button class="main" id="save">儲存並測試</button></div>
+  <p id="status" role="status"></p>
+</main><script type="module" src="options.js"></script></body></html>

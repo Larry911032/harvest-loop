@@ -1,0 +1,33 @@
+{% extends "seller_base.html" %}
+{% block title %}今天｜收成{% endblock %}
+{% block main %}
+<div class="cols two">
+  <section class="card stack-s">
+    <h2>現在要做的事</h2>
+    {% if not has_products %}<p>先放上你賣的東西，系統才看得懂客人在訂什麼。</p><a class="btn main" href="/app/products">新增商品</a>
+    {% elif not (todo.drafts or todo.messages or todo.deposits or todo.overdue or loop_data.ship.count or loop_data.rebuy.count) %}
+    <p class="soft">都處理完了。有新訊息就<a href="/app/inbox">貼上來</a>。</p>
+    {% else %}<ul class="list todo">
+      {% if todo.drafts %}<li><a href="/app/inbox">確認訂單草稿<b>{{ todo.drafts }} 張</b></a></li>{% endif %}
+      {% if todo.messages %}<li><a href="/app/inbox#messages">回覆其他訊息<b>{{ todo.messages }} 則</b></a></li>{% endif %}
+      {% if todo.deposits %}<li><a href="/app/money">確認是誰匯的錢<b>{{ todo.deposits }} 筆</b></a></li>{% endif %}
+      {% if todo.overdue %}<li><a href="/app/money#waiting">提醒還沒付款的客人<b>{{ todo.overdue|length }} 位</b></a></li>{% endif %}
+      {% if loop_data.ship.count %}<li><a href="/app/ship">包貨出貨<b>{{ loop_data.ship.count }} 張</b></a></li>{% endif %}
+      {% if loop_data.rebuy.count %}<li><a href="/app/rebuy">邀老客人再訂<b>{{ loop_data.rebuy.count }} 位</b></a></li>{% endif %}
+    </ul>{% endif %}
+  </section>
+  <section class="card stack">
+    <h2>這個月</h2>
+    <div><p class="soft small">收到的貨款</p><p class="big">${{ month.received|money }}</p></div>
+    <dl class="score">
+      <div><dt>成立訂單</dt><dd>{{ month.confirmed }}</dd></div>
+      <div><dt>自動對帳</dt><dd>{{ month.auto_rate ~ '%' if month.auto_rate is not none else '還沒有' }}</dd></div>
+      <div><dt>提醒後付清</dt><dd>${{ month.after_reminder|money }}</dd></div>
+      <div><dt>老客人回購</dt><dd>${{ month.rebuy|money }}</dd></div>
+    </dl>
+  </section>
+  {% if todo.low %}<section class="card stack-s"><h2>快賣完了</h2><ul class="list">
+    {% for p in todo.low %}<li class="row between">{{ p.name }}<b>剩 {{ p.stock }} {{ p.unit }}</b></li>{% endfor %}</ul>
+    <a href="/app/products">改庫存</a></section>{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "seller_base.html" %}
+{% block title %}訂單｜收成{% endblock %}
+{% block main %}
+<div class="stack">
+  <h1>訂單</h1>
+  <form class="row"><input name="q" value="{{ q }}" placeholder="找編號、姓名或電話" aria-label="搜尋" class="narrow">
+    <select name="status" aria-label="狀態" class="narrow"><option value="">全部狀態</option>
+      {% for s in ['awaiting','paid','shipped','cancelled','refunded'] %}<option value="{{ s }}" {{ 'selected' if s == status }}>{{ STATUS[s] }}</option>{% endfor %}</select>
+    <button>找</button></form>
+  {% if orders %}<div class="card scroll"><table>
+    <thead><tr><th>編號</th><th>客人</th><th>內容</th><th class="r">金額</th><th>狀態</th></tr></thead><tbody>
+    {% for o in orders %}<tr><td><a href="/app/orders/{{ o.id }}">{{ o.code or '草稿' }}</a></td><td>{{ o.name }}</td>
+      <td>{% for l in o.lines %}{{ l.name }}×{{ l.qty }}{{ '、' if not loop.last }}{% endfor %}</td>
+      <td class="r">${{ o.total|money }}</td><td><span class="tag {{ o.status }}">{{ STATUS[o.status] }}</span></td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<p class="empty">沒有符合的訂單。</p>{% endif %}
+</div>
+{% endblock %}

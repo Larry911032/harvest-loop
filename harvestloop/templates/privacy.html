@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}隱私權政策｜收成{% endblock %}
+{% block body %}<header class="top"><div class="wrap"><a class="brand" href="/">收成</a></div></header>
+<main class="wrap stack prose"><h1>隱私權政策</h1><p class="soft">適用於收成網站、手機 App 與 Chrome 擴充功能。</p>
+<section class="stack-s"><h2>我們收到哪些資料</h2><ul><li>店家的店名、Email、密碼（只存加密後的雜湊）和收款帳號。</li><li>店家貼上或上傳的對話、截圖，以及整理出來的客人姓名、電話、地址和訂單。</li><li>店家匯入的銀行存入明細：日期、金額、帳號後五碼和備註。不需要也不會要求網路銀行的帳號密碼。</li></ul></section>
+<section class="stack-s"><h2>用在哪裡</h2><p>只用來整理訂單、對帳、出貨和回答店家的問題。不賣給任何人，也不用來投放廣告。</p></section>
+<section class="stack-s"><h2>誰看得到</h2><ul><li>每家店只看得到自己的資料。</li><li>圖片在我們自己的主機上辨識，不會傳給其他公司。</li><li>如果站長開啟雲端 AI，看不懂的訊息會先遮掉電話、地址、帳號和認得出的姓名，再傳給 AI 服務商。自動遮罩不保證百分之百。</li><li>法律要求時，會依法提供。</li></ul></section>
+<section class="stack-s"><h2>Chrome 擴充功能</h2><p>只有在你按下按鈕或選單時，才會讀取你選取的文字或框選的畫面，並傳到你自己設定的收成網址。不會記錄你看過的網頁，也不會在背景讀取內容。</p></section>
+<section class="stack-s"><h2>保留多久</h2><p>圖片保留 {{ keep }} 天後刪除，其他資料保留到店家要求刪除為止。</p></section>
+<section class="stack-s"><h2>查詢、更正和刪除</h2><p>店家可以在「客服」提出，或{% if contact %}寫信到 {{ contact }}{% else %}聯絡站長{% endif %}。買過東西的客人想更正或刪除資料，請直接聯絡賣家，也可以找我們協助。</p></section></main>{% endblock %}

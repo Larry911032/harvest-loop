@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}訂單 {{ order.code }}｜{{ seller.name }}{% endblock %}
+{% block body %}
+<main class="wrap narrow stack">
+  <p class="soft">{{ seller.name }}</p>
+  <div class="row between"><h1>訂單 {{ order.code }}</h1><span class="tag {{ order.status }}">{{ '已付款，準備出貨' if order.status == 'paid' else STATUS[order.status] }}</span></div>
+  {% if flash %}<p class="flash {{ 'bad' if flash[1] }}" role="status">{{ flash[0] }}</p>{% endif %}
+  <section class="card"><table><tbody>{% for l in order.lines %}<tr><td>{{ l.name }} × {{ l.qty }}</td><td class="r">${{ (l.price * l.qty)|money }}</td></tr>{% endfor %}
+    <tr><td>運費</td><td class="r">${{ order.shipping|money }}</td></tr><tr><td><b>總共</b></td><td class="r"><b>${{ order.total|money }}</b></td></tr>
+    {% if order.received and order.due %}<tr><td>已收 ${{ order.received|money }}，還差</td><td class="r"><b>${{ order.due|money }}</b></td></tr>{% endif %}</tbody></table>
+    <p class="small soft">收件：{{ mask.mask_name(order.name) }}　{{ mask.mask_phone(order.phone) }}　{{ '自取' if order.delivery == 'pickup' else mask.mask_address(order.address) }}</p></section>
+  {% if order.status == 'awaiting' %}<section class="card stack-s"><h2>匯款 ${{ order.due|money }}</h2>
+    {% if seller.bank_account %}<p>{{ seller.bank_name }}<br><b class="num" id="acct">{{ seller.bank_account }}</b></p><button type="button" data-copy="acct">複製帳號</button>
+    {% else %}<p>匯款帳號請直接問賣家。</p>{% endif %}</section>
+  <form method="post" class="card stack-s"><label>匯好了？填你的帳號後五碼<input name="last5" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" required value="{{ order.last5 }}"></label>
+    <button class="main">{{ '更新後五碼' if order.last5 else '送出' }}</button></form>
+  {% elif order.status == 'shipped' %}<p class="card">{{ order.shipped_at|local('%m/%d') }} 已出貨{% if order.tracking %}，單號 {{ order.tracking }}{% endif %}</p>{% endif %}
+  <p class="small soft">有問題請直接用 LINE 問賣家。</p>
+</main>
+{% endblock %}

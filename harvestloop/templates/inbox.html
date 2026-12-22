@@ -1,0 +1,71 @@
+{% extends "seller_base.html" %}
+{% block title %}收單｜收成{% endblock %}
+{% block main %}
+<div class="stack">
+  {% for l in lessons %}<form method="post" action="/app/lessons" class="flash row between">
+    <span>客人常說「{{ l.word }}」，你都改成「{{ l.name }}」。要記住嗎？</span>
+    <input type="hidden" name="word" value="{{ l.word }}"><input type="hidden" name="product_id" value="{{ l.product_id }}">
+    <span class="row"><button class="main" name="accept" value="1">記住</button><button name="accept" value="0">不用</button></span></form>{% endfor %}
+  <div class="cols side"><form method="post" class="card stack-s">
+    <label for="blob"><h2>貼上 LINE 訊息</h2></label>
+    <textarea id="blob" name="blob" placeholder="整段對話複製貼上就好。一次貼很多客人也可以，中間空一行。" required></textarea>
+    <div class="row between"><button class="main">整理成訂單</button></div>
+  </form>
+  <form method="post" action="/app/inbox/images" enctype="multipart/form-data" class="card stack-s">
+    <h2>上傳圖片</h2>{% if can_read %}
+    <p class="soft">對話截圖會變成訂單，轉帳截圖會拿去跟銀行明細比對。</p>
+    <input type="file" name="files" accept="image/*" multiple required data-autosend aria-label="選擇圖片">
+    <button>讀取圖片</button><p class="small soft">圖片只在這台主機上辨識，保留 30 天後刪除。</p>
+    {% else %}<p class="soft">這台主機還沒安裝圖片辨識，請先用文字貼上。</p>{% endif %}
+  </form></div>
+
+  <div class="row between"><h2>等你確認的草稿（{{ drafts|length }}）</h2>
+    <form method="post" action="/app/inbox/new"><button>開空白單</button></form></div>
+  {% for d in drafts %}
+  <form method="post" action="/app/drafts/{{ d.id }}" class="card cols draft" id="d{{ d.id }}">
+    <div class="stack-s">
+      <div class="row">{% if d.source == 'rebuy' %}<span class="tag rebuy">老客人回購</span>{% endif %}
+        {% if d.source == 'line' %}<span class="tag">LINE</span>{% endif %}{% if d.source == 'image' %}<span class="tag">圖片</span>{% endif %}
+        <span class="small soft">{{ d.sender }} {{ d.created_at|local }}</span></div>
+      {% if d.body %}<p class="said">{{ d.body }}</p>{% endif %}
+      {% if d.picture %}<a href="/app/images/{{ d.picture }}" target="_blank"><img class="thumb" src="/app/images/{{ d.picture }}" alt="客人的截圖，點開看原圖" loading="lazy"></a>{% endif %}
+      {% if d.flags %}<ul class="flags">{% for f in d.flags %}<li class="{{ f.level }}">{{ f.text }}</li>{% endfor %}</ul>
+      {% else %}<p class="small soft">沒有發現疑問，看過就可以確認。</p>{% endif %}
+    </div>
+    <div class="stack">
+      <div class="qtys">{% for p in products %}
+        <label><span>{{ p.name }}<small>${{ p.price|money }}{% if p.stock is not none %}，剩 {{ p.stock }}{% endif %}</small></span>
+        <input name="qty_{{ p.id }}" inputmode="numeric" pattern="[0-9]*" placeholder="0" value="{{ d['items'].get(p.id, '') }}" aria-label="{{ p.name }} 數量"></label>{% endfor %}</div>
+      <div class="fields">
+        <label>收件人<input name="name" value="{{ d.name }}"></label>
+        <label>電話<input name="phone" value="{{ d.phone }}" inputmode="tel"></label>
+        <label>取貨方式<select name="delivery"><option value="home" {{ 'selected' if d.delivery == 'home' }}>寄送</option>
+          <option value="pickup" {{ 'selected' if d.delivery == 'pickup' }}>自取</option></select></label>
+        <label class="wide">地址<input name="address" value="{{ d.address }}"></label>
+      </div>
+      <details {{ 'open' if d.ship_date or d.last5 or d.note }}><summary>到貨日、後五碼、備註</summary><div class="fields">
+        <label>到貨日<input name="ship_date" type="date" value="{{ d.ship_date }}"></label>
+        <label>匯款後五碼<input name="last5" value="{{ d.last5 }}" inputmode="numeric" maxlength="5"></label>
+        <label>備註<input name="note" value="{{ d.note }}"></label>
+      </div></details>
+      <div class="row between"><p>含運 <span class="amount">${{ d.total|money }}</span>{% if d.shipping %}<span class="small soft">（運費 {{ d.shipping }}）</span>{% endif %}</p>
+        <div class="row actions">
+          <button class="quiet" formaction="/app/orders/{{ d.id }}/cancel" formnovalidate data-ask="刪除這張草稿？">刪除</button>
+          <button name="then" value="save">儲存</button><button class="main" name="then" value="confirm">確認成立</button></div></div>
+    </div>
+  </form>
+  {% else %}<p class="empty">沒有等待確認的草稿。</p>{% endfor %}
+
+  {% if messages %}<section class="card stack-s" id="messages"><h2>不是訂單的訊息（{{ messages|length }}）</h2>
+    <ul class="list">{% for m in messages %}<li class="stack-s">
+      <div class="row"><span class="tag">{{ INTENT.get(m.intent, '其他') }}</span><span class="small soft">{{ m.sender }} {{ m.created_at|local }}</span></div>
+      <p class="said">{{ m.body }}</p>
+      <div class="row">
+        {% if m.last5 %}{% for o in m.orders %}<form method="post" action="/app/messages/{{ m.id }}/last5">
+          <input type="hidden" name="order_id" value="{{ o.id }}"><button class="main">後五碼 {{ m.last5 }} 記到 {{ o.code }}（${{ o.total|money }}）</button></form>{% endfor %}
+        {% else %}{% for o in m.orders %}<a class="btn" href="/app/orders/{{ o.id }}">看 {{ o.code }}</a>{% endfor %}{% endif %}
+        <form method="post" action="/app/messages/{{ m.id }}/draft"><button>這是訂單</button></form>
+        <form method="post" action="/app/messages/{{ m.id }}/done"><button>處理好了</button></form></div>
+    </li>{% endfor %}</ul></section>{% endif %}
+</div>
+{% endblock %}

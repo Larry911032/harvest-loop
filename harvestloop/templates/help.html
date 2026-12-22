@@ -1,0 +1,18 @@
+{% extends "seller_base.html" %}
+{% block title %}客服｜收成{% endblock %}
+{% block main %}
+<div class="cols side"><div class="stack">
+  <form method="post" action="/app/help" class="card stack-s"><h1>遇到什麼問題？</h1>
+    <label>直接打出來就好，問某張單的話請附上編號<input name="question" required maxlength="1000" placeholder="例如：H1007 為什麼沒有對到帳"></label>
+    <button class="main">送出</button></form>
+  {% for t in tickets %}<section class="card stack-s" id="t{{ t.id }}">
+    <div class="row between"><span class="tag {{ {'done':'paid','open':'awaiting','fixing':'awaiting'}.get(t.state, '') }}">{{ {'bot':'自動回答','open':'等真人回覆','replied':'已回覆','fixing':'修正中','done':'已解決'}[t.state] }}</span><span class="small soft">{{ t.updated_at|local }}</span></div>
+    <ul class="talk"><li class="user">{{ t.question }}</li>
+      {% for n in t.notes %}<li class="{{ n.who }}"><b>{{ {'bot':'自動客服','owner':'真人客服','user':'你'}[n.who] }}</b>{{ n.body }}</li>{% endfor %}</ul>
+    {% if t.state in ('bot', 'replied') %}<form method="post" action="/app/help/{{ t.id }}" class="stack-s">
+      <label>還有問題的話補充一下（可不填）<input name="more" maxlength="1000"></label>
+      <div class="row"><button class="main" name="solved" value="1">解決了</button><button name="solved" value="0">沒有解決，找真人</button></div></form>{% endif %}
+  </section>{% endfor %}
+</div>
+<aside class="card stack-s"><h2>常見問題</h2>{% for a in articles %}<details><summary>{{ a.title }}</summary><p>{{ a.body }}</p></details>{% endfor %}</aside></div>
+{% endblock %}

@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}使用說明｜收成{% endblock %}
+{% block body %}<header class="top"><div class="wrap"><a class="brand" href="/">收成</a></div></header>
+<main class="wrap stack prose"><h1>使用說明</h1>{% for a in articles %}<section class="stack-s"><h2>{{ a.title }}</h2><p>{{ a.body }}</p></section>{% endfor %}
+<section class="stack-s"><h2>還是沒解決</h2><p>登入後到「客服」直接問{% if contact %}，或寫信到 {{ contact }}{% endif %}。</p></section></main>{% endblock %}

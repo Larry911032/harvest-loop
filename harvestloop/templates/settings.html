@@ -1,0 +1,24 @@
+{% extends "seller_base.html" %}
+{% block title %}設定｜收成{% endblock %}
+{% block main %}
+<div class="stack"><form method="post" action="/app/settings" class="stack">
+  <section class="card stack"><h2>店家與收款</h2><div class="fields">
+    <label class="wide">店名<input name="name" value="{{ shop.name }}" required maxlength="40"></label>
+    <label>銀行（含代碼）<input name="bank_name" value="{{ shop.bank_name }}" placeholder="例如 700 郵局"></label>
+    <label>收款帳號<input name="bank_account" value="{{ shop.bank_account }}" inputmode="numeric"></label>
+    <label>運費<input name="shipping_fee" value="{{ shop.shipping_fee }}" inputmode="numeric"></label>
+    <label>滿多少免運（0＝沒有）<input name="free_over" value="{{ shop.free_over }}" inputmode="numeric"></label></div>
+    <p class="small soft">收款帳號會顯示在客人的訂單頁上，請確認沒有打錯。</p></section>
+  <section class="card stack"><h2>接上 LINE 官方帳號（選用）</h2>
+    <p class="soft">接上後，客人傳來的文字訊息會自動進到「收單」，不用再複製貼上。不接也能用。</p>
+    <label>Webhook 網址（貼到 LINE Developers）<input value="{{ hook }}" readonly></label>
+    <label>Channel secret{% if shop.line_secret %}（已設定，留空表示不改）{% endif %}<input name="line_secret" type="password" autocomplete="off"></label></section>
+  <button class="main">儲存設定</button>
+</form>
+<section class="card stack-s" id="extension"><h2>Chrome 擴充功能（選用）</h2>
+  <p class="soft">在電腦上看 LINE 官方帳號、Messenger 或 IG 時，選取文字或框一塊畫面，就能直接送進「收單」。</p>
+  {% if token %}<p>把下面兩個貼到擴充功能的設定。代碼只會顯示這一次。</p>
+  <dl class="facts"><dt>網址</dt><dd id="site">{{ site }}</dd><dt>代碼</dt><dd id="token">{{ token }}</dd></dl><button type="button" data-copy="token">複製代碼</button>
+  {% else %}<form method="post" action="/app/settings/token"><button>產生連線代碼</button></form>
+  <p class="small soft">重新產生後，舊的代碼就不能用了。</p>{% endif %}</section></div>
+{% endblock %}

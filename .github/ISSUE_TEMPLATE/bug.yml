@@ -1,0 +1,14 @@
+name: 回報問題
+description: 有東西壞了，或判讀錯誤
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**這裡是公開的，請不要貼客人的姓名、電話、地址或帳號。**"
+  - type: textarea
+    id: what
+    attributes: { label: 做了什麼、結果怎樣, placeholder: "例如：貼上「大盒兩盒」，結果數量變成 1" }
+    validations: { required: true }
+  - type: textarea
+    id: want
+    attributes: { label: 原本以為會怎樣 }

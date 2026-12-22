@@ -1,0 +1,43 @@
+[project]
+name = "harvestloop"
+version = "0.2.0"
+description = "把 LINE 私訊變成收得到的錢：收單、對帳、出貨、回購的完整閉環"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = [
+  "fastapi>=0.115",
+  "httpx>=0.27",
+  "jinja2>=3.1",
+  "python-multipart>=0.0.18",
+  "uvicorn>=0.30",
+]
+
+[project.optional-dependencies]
+image = ["rapidocr>=3.10", "onnxruntime>=1.20"]
+dev = ["pytest>=8", "ruff>=0.8"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["harvestloop", "harvestloop.web"]
+include-package-data = false
+
+[tool.setuptools.package-data]
+harvestloop = ["templates/*.html", "static/*", "help.md"]
+
+[tool.ruff]
+line-length = 130
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
+ignore = ["B007", "B905"]
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/evaluate_images.py" = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning", "ignore:Using .httpx. with"]

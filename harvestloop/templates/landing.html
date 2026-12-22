@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}收成：把 LINE 訊息變成收得到的錢{% endblock %}
+{% block body %}
+<header class="top"><div class="wrap"><a class="brand" href="/">收成</a>
+  <nav><a href="#price">價格</a><a href="/login">登入</a></nav></div></header>
+<section class="hero"><div class="wrap">
+  <div class="stack">
+    <h1>客人用 LINE 訂，<br>你不用再抄單對帳</h1>
+    <p>貼上對話就整理成訂單，匯入銀行明細就知道誰付了、誰還沒付。給產地直送、手作和預購的小賣家。</p>
+    <div class="row actions">
+      <a class="btn main" href="/signup">免費試用 {{ plans.TRIAL_DAYS }} 天</a>
+      {% if demo %}<form method="post" action="/demo"><button>直接看示範店</button></form>{% endif %}
+    </div>
+  </div>
+  <div class="before-after" aria-label="訊息變成訂單的例子">
+    <p class="said">老闆 5斤跟3斤各兩盒 禮拜五到
+陳美玲 0922333444
+台中市西屯區台灣大道三段99號</p>
+    <div class="slip">
+      <b>陳美玲</b>　0922-333-444<br>
+      巨峰葡萄5斤禮盒 × 2<br>巨峰葡萄3斤禮盒 × 2
+      <div class="row between"><span class="tag awaiting">到貨日請確認</span><span class="amount">$3,000</span></div>
+    </div>
+  </div>
+</div></section>
+<section class="band"><div class="wrap">
+  <h2>一張單走完，下一張單就來了</h2>
+  <ol class="steps">
+    <li><h3>收單</h3><p>貼上對話或上傳截圖，自動分出訂單、匯款回報和問題。老客人說「跟上次一樣」也看得懂，沒把握的會標出來。</p></li>
+    <li><h3>收款</h3><p>匯入銀行明細，後五碼和金額都對得上才入帳。客人傳的轉帳截圖會跟銀行比對，沒進帳就警告你先別出貨。</p></li>
+    <li><h3>出貨</h3><p>只列出已付款的單。今天要包幾盒一眼看到，寄件清單可以下載。</p></li>
+    <li><h3>回購</h3><p>老客人有專屬連結，地址都留著，選數量就能再訂，訂單直接回到第一步。</p></li>
+  </ol>
+</div></section>
+<section class="band"><div class="wrap cols two">
+  <div class="stack-s"><h2>算算看值不值得</h2>
+    <p class="soft">用你自己的數字算。抄一張單以 3 分鐘估計。</p></div>
+  <form class="card stack-s" id="calc">
+    <div class="fields">
+      <label>一個月幾張單<input name="orders" type="number" min="0" value="100" inputmode="numeric"></label>
+      <label>平均一張多少錢<input name="price" type="number" min="0" value="1200" inputmode="numeric"></label>
+      <label>沒對到或忘了催的 %<input name="missed" type="number" min="0" max="100" value="2" inputmode="numeric"></label>
+    </div>
+    <p>每月抄單約 <b class="num" id="hours">5.0</b> 小時，漏掉的款項約 <b class="num">$<span id="back">2,400</span></b></p>
+  </form>
+</div></section>
+<section class="band" id="price"><div class="wrap">
+  <h2>價格</h2>
+  <div class="prices">
+    <div class="card"><h3>免費</h3><p class="big">$0</p><p class="soft">每月 {{ plans.FREE_ORDERS }} 張單，功能全開</p></div>
+    {% for p in plans.PLANS.values() %}
+    <div class="card"><h3>{{ p.name }}</h3><p class="big">${{ p.amount|money }}</p>
+      <p class="soft">{{ p.days }} 天，訂單不限。{{ p.pitch }}</p></div>{% endfor %}
+  </div>
+</div></section>
+<footer class="band"><div class="wrap row soft"><a href="/guide">使用說明</a><a href="/privacy">隱私權政策</a></div></footer>
+{% endblock %}

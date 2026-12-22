@@ -1,0 +1,12 @@
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+# 真實客人的資料，絕對不能上傳
+*.db
+*.db-wal
+*.db-shm
+.env

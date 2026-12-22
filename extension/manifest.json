@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "收成：把聊天訊息變成訂單",
+  "short_name": "收成",
+  "description": "選取文字或框選聊天畫面，直接送進你的收成後台，整理成待確認的訂單。",
+  "version": "0.2.0",
+  "minimum_chrome_version": "116",
+  "action": { "default_title": "框選畫面送到收成" },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "options_page": "options.html",
+  "permissions": ["activeTab", "contextMenus", "storage"],
+  "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" }
+}

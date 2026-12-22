@@ -1,0 +1,20 @@
+# 推上 v 開頭的標籤就會發布：git tag v0.2.0 && git push --tags
+name: 發布
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e ".[dev,image]" && ruff check . && pytest -q
+      - run: cd extension && zip -r "../harvestloop-extension-${GITHUB_REF_NAME}.zip" .
+      - run: gh release create "$GITHUB_REF_NAME" harvestloop-extension-*.zip --title "$GITHUB_REF_NAME" --notes-file CHANGELOG.md
+        env:
+          GH_TOKEN: ${{ github.token }}

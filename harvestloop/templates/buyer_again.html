@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}再訂一次｜{{ seller.name }}{% endblock %}
+{% block body %}
+<main class="wrap narrow stack">
+  <p class="soft">{{ seller.name }}</p><h1>{{ mask.mask_name(customer.name) }}您好，這次要訂什麼？</h1>
+  {% if flash %}<p class="flash {{ 'bad' if flash[1] }}" role="status">{{ flash[0] }}</p>{% endif %}
+  {% if products %}<form method="post" class="card stack">
+    <div class="qtys">{% for p in products %}<label><span>{{ p.name }}<small>${{ p.price|money }}{% if before.get(p.id) %}，上次訂 {{ before[p.id] }}{% endif %}</small></span>
+      <input name="qty_{{ p.id }}" inputmode="numeric" pattern="[0-9]*" placeholder="0" aria-label="{{ p.name }} 數量"></label>{% endfor %}</div>
+    <p>寄到 {{ mask.mask_address(customer.address) or '（還沒有地址）' }}</p>
+    <label>要換地址才填<input name="address" maxlength="120"></label><label>備註<input name="note" maxlength="100"></label>
+    <button class="main">送出訂單</button><p class="small soft">賣家確認後才算成立，這裡不會扣款。</p></form>
+  {% else %}<p class="empty">目前沒有開賣的商品。</p>{% endif %}
+  {% if customer.opt_out %}<p class="small soft">您已取消通知。</p>{% else %}<form method="post" action="/again/{{ customer.token }}/stop"><button class="quiet">不要再通知我</button></form>{% endif %}
+</main>
+{% endblock %}

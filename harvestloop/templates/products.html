@@ -1,0 +1,20 @@
+{% extends "seller_base.html" %}
+{% block title %}商品｜收成{% endblock %}
+{% macro fields(p) %}<div class="fields">
+  <label class="wide">品名<input name="name" value="{{ p.name if p }}" required maxlength="40" placeholder="巨峰葡萄5斤禮盒"></label>
+  <label class="wide">客人會怎麼說（用頓號隔開）<input name="aliases" value="{{ p.aliases if p }}" placeholder="5斤、巨峰5斤、大盒"></label>
+  <label>價格<input name="price" value="{{ p.price if p }}" required inputmode="numeric"></label>
+  <label>單位<input name="unit" value="{{ p.unit if p else '盒' }}" maxlength="4"></label>
+  <label>庫存（空白＝不限）<input name="stock" value="{{ p.stock if p and p.stock is not none }}" inputmode="numeric"></label>
+  <label>超過幾份要提醒<input name="max_qty" value="{{ p.max_qty if p else 20 }}" inputmode="numeric"></label></div>{% endmacro %}
+{% block main %}
+<div class="stack">
+  <form method="post" class="card stack"><h2>新增商品</h2>{{ fields(None) }}
+    <p class="small soft">「客人會怎麼說」填得越完整，判讀越準。兩種規格都叫「巨峰」時，兩邊都填，系統會請你確認是哪一種。</p>
+    <button class="main">新增</button></form>
+  {% if products %}<section class="card"><h2>現有商品</h2>{% for p in products %}
+    <details><summary><span class="row">{{ p.name }}　${{ p.price|money }}{% if p.stock is not none %}　剩 {{ p.stock }}{% endif %}{% if not p.active %}<span class="tag">已下架</span>{% endif %}</span></summary>
+      <form method="post" class="stack"><input type="hidden" name="product_id" value="{{ p.id }}">{{ fields(p) }}
+        <label class="check"><input type="checkbox" name="active" value="1" {{ 'checked' if p.active }}>販售中</label><button>儲存</button></form></details>{% endfor %}</section>{% endif %}
+</div>
+{% endblock %}

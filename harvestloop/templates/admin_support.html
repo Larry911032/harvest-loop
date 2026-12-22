@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}客服｜收成站長{% endblock %}
+{% block body %}
+<header class="top"><div class="wrap"><a class="brand" href="/admin">收成 站長</a><nav><a href="/admin/support" aria-current="page">客服</a><a href="/app">我的店</a></nav></div></header>
+<main class="wrap stack">
+  {% if flash %}<p class="flash {{ 'bad' if flash[1] }}" role="status">{{ flash[0] }}</p>{% endif %}
+  {% if token %}<section class="card stack-s"><h2>客服助手的代碼</h2><p class="copy" id="token">{{ token }}</p><button type="button" data-copy="token">複製</button>
+    <p class="soft">只會顯示這一次。它只能讀問題和寫回覆草稿，不能送出。</p><p><a href="/admin/support">回客服</a></p></section>{% endif %}
+  <section class="card"><dl class="score"><div><dt>等你回覆</dt><dd>{{ numbers.waiting }}</dd></div><div><dt>累計問題</dt><dd>{{ numbers.total }}</dd></div>
+    <div><dt>沒動用真人就解決</dt><dd>{{ numbers.rate ~ '%' if numbers.rate is not none else '還沒有' }}</dd></div><div><dt>學會的回答</dt><dd>{{ numbers.learned }}</dd></div></dl></section>
+  {% for t in tickets %}<section class="card stack-s"><div class="row between"><h2>{{ t.shop }}</h2><span class="tag {{ 'awaiting' if t.state in ('open','fixing') }}">{{ {'bot':'自動回答，等店家確認','open':'等你回覆','replied':'已回覆，等店家確認','fixing':'修正中'}[t.state] }}{% if t.issue_no %} #{{ t.issue_no }}{% endif %}</span></div>
+    <ul class="talk"><li class="user">{{ t.question }}</li>{% for n in t.notes %}<li class="{{ n.who }}"><b>{{ {'bot':'自動客服','owner':'你','user':'店家'}[n.who] }}</b>{{ n.body }}</li>{% endfor %}</ul>
+    <p class="small soft">{{ t.context }}</p>
+    {% if t.state == 'open' %}<form method="post" action="/admin/support/{{ t.id }}/reply" class="stack-s">
+      <label>回覆{% if t.draft %}（客服助手寫的草稿，請看過再送）{% endif %}<textarea name="body" required>{{ t.draft }}</textarea></label>
+      <label>存成自動回答的標題（不存就留空）<input name="learn_as" maxlength="80" placeholder="例如：可以串蝦皮嗎"></label><button class="main">回覆店家</button></form>
+    <details><summary>這是程式的問題，開 Issue</summary><form method="post" action="/admin/support/{{ t.id }}/issue" class="stack-s">
+      <p class="flash bad">Issue 是公開的。姓名、電話、地址已自動遮掉，送出前請再看一次。</p>
+      <label>標題<input name="title" value="{{ t.issue_title }}" maxlength="200"></label><label>內容<textarea name="body">{{ t.issue_body }}</textarea></label>
+      {% if can_open and repo %}<button>開到 {{ repo }}</button>{% else %}<p class="soft">還沒設定 GITHUB_REPO 和 GITHUB_TOKEN，請先手動複製到 GitHub。</p>{% endif %}</form></details>{% endif %}
+  </section>{% else %}{% if not token %}<p class="empty">目前沒有問題要處理。</p>{% endif %}{% endfor %}
+  <form method="post" action="/admin/support/token"><button data-ask="舊的代碼會失效，確定重新產生？">產生客服助手的代碼</button></form>
+</main>
+{% endblock %}

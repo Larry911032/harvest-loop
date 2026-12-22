@@ -1,0 +1,43 @@
+{% extends "seller_base.html" %}
+{% block title %}收款｜收成{% endblock %}
+{% block main %}
+<div class="stack">
+  <form method="post" action="/app/money/import" enctype="multipart/form-data" class="card stack-s">
+    <h2>匯入銀行明細</h2>
+    <p class="soft">到網路銀行下載交易明細 CSV。後五碼和金額都對得上才會自動入帳，重複匯入不會重複算。</p>
+    <div class="row"><input type="file" name="file" accept=".csv,text/csv" required aria-label="銀行明細 CSV" class="narrow"><button class="main">開始對帳</button></div>
+  </form>
+
+  {% if claims %}<section class="card stack-s" id="claims"><h2>客人傳的轉帳截圖（{{ claims|length }}）</h2>
+    <p class="soft">截圖可以造假，訂單要等銀行明細有這筆錢才會變成已付款。</p>
+    <ul class="list">{% for c in claims %}<li class="claim">
+      {% if c.picture %}<a href="/app/images/{{ c.picture }}" target="_blank"><img class="thumb" src="/app/images/{{ c.picture }}" alt="轉帳截圖，點開看原圖" loading="lazy"></a>{% endif %}
+      <div class="stack-s"><p><span class="amount">${{ c.amount|money if c.amount else '看不清楚' }}</span>　{{ c.day }}　{% if c.last5 %}後五碼 {{ c.last5 }}{% endif %}{% if c.order %}　<a href="/app/orders/{{ c.order.id }}">{{ c.order.code }} {{ c.order.name }}</a>{% endif %}</p>
+      <p class="verdict {{ c.level }}">{{ c.reason }}</p>
+      <div class="row">{% for o in c.options %}<form method="post" action="/app/claims/{{ c.id }}/link"><input type="hidden" name="order_id" value="{{ o.id }}"><button class="main">是 {{ o.code }} {{ o.name }}（${{ o.due|money }}）</button></form>{% endfor %}
+        <form method="post" action="/app/claims/{{ c.id }}/close"><button class="quiet">收起</button></form></div></div>
+    </li>{% endfor %}</ul></section>{% endif %}
+
+  {% if deposits %}<section class="card stack-s"><h2>不確定是誰的錢（{{ deposits|length }}）</h2>
+    <ul class="list">{% for d in deposits %}<li class="stack-s">
+      <div class="row between"><p><span class="amount">${{ d.amount|money }}</span>　{{ d.day }}　{% if d.last5 %}後五碼 {{ d.last5 }}{% else %}沒有帳號{% endif %}{% if d.memo %}　{{ d.memo }}{% endif %}</p></div>
+      <p class="{{ 'soft' if not d.targets }}">{{ d.reason }}{% for t in d.targets %}{% if t in by_id %}　<a href="/app/orders/{{ t }}">{{ by_id[t].code }} {{ by_id[t].name }} ${{ by_id[t].due|money }}</a>{% endif %}{% endfor %}</p>
+      <div class="row">
+        {% if d.targets %}<form method="post" action="/app/money/{{ d.id }}/settle">{% for t in d.targets %}<input type="hidden" name="order_id" value="{{ t }}">{% endfor %}<button class="main">對，入帳</button></form>{% endif %}
+        {% if waiting %}<form method="post" action="/app/money/{{ d.id }}/settle" class="row"><select name="order_id" aria-label="選別張單" class="pick" required><option value="">選別張單</option>
+          {% for o in waiting %}<option value="{{ o.id }}">{{ o.code }} {{ o.name }} ${{ o.due|money }}</option>{% endfor %}</select><button>入帳</button></form>{% endif %}
+        <form method="post" action="/app/money/{{ d.id }}/ignore"><button class="quiet">不是貨款</button></form></div>
+    </li>{% endfor %}</ul></section>{% endif %}
+
+  <section class="card stack-s" id="waiting"><h2>還沒付款（{{ waiting|length }}）</h2>
+    {% if waiting %}<ul class="list">{% for o in waiting %}<li class="stack-s">
+      <div class="row between"><p><a href="/app/orders/{{ o.id }}">{{ o.code }}</a>　{{ o.name }}　<span class="amount">${{ o.due|money }}</span></p>
+        <p class="small soft">{{ o.confirmed_at|local('%m/%d') }} 成立{% if o.reminders %}，提醒過 {{ o.reminders }} 次{% endif %}</p></div>
+      {% if o.id in claimed %}<p class="soft">上面有一筆錢可能是這張單的，先確認再決定要不要提醒。</p>
+      {% elif o.id in late %}<p class="copy" id="r{{ o.id }}">{{ o.say_reminder }}</p>
+      <div class="row"><button type="button" data-copy="r{{ o.id }}" class="main">複製提醒訊息</button>
+        <form method="post" action="/app/orders/{{ o.id }}/remind"><input type="hidden" name="back" value="money"><button>已經傳了</button></form></div>{% endif %}
+    </li>{% endfor %}</ul>{% else %}<p class="soft">大家都付清了。</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

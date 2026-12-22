@@ -1,0 +1,16 @@
+{% extends "seller_base.html" %}
+{% block title %}出貨｜收成{% endblock %}
+{% block main %}
+{% if ready %}<div class="cols side">
+  <section class="card stack-s"><h2>已付款，可以寄了（{{ ready|length }}）</h2>
+    <ul class="list">{% for o in ready %}<li class="stack-s">
+      <div class="row between"><p><a href="/app/orders/{{ o.id }}">{{ o.code }}</a>　<b>{{ o.name }}</b>　{{ o.phone }}</p>{% if o.ship_date %}<span class="tag awaiting">{{ o.ship_date }} 到</span>{% endif %}</div>
+      <p>{% for l in o.lines %}{{ l.name }}×{{ l.qty }}{{ '、' if not loop.last }}{% endfor %}</p>
+      <p class="soft">{{ '自取' if o.delivery == 'pickup' else o.address }}{% if o.note %}（{{ o.note }}）{% endif %}</p>
+      <form method="post" action="/app/orders/{{ o.id }}/ship" class="row"><input type="hidden" name="back" value="ship">
+        <input name="tracking" placeholder="物流單號（可不填）" aria-label="{{ o.code }} 物流單號" class="narrow"><button class="main">已寄出</button></form>
+    </li>{% endfor %}</ul></section>
+  <aside class="card stack-s"><h2>這批總共要包</h2><ul class="list">{% for name, qty in totals.items() %}<li class="row between">{{ name }}<b class="num">{{ qty }}</b></li>{% endfor %}</ul>
+    <a class="btn" href="/app/ship.csv">下載寄件清單</a></aside>
+</div>{% else %}<p class="empty">沒有等待出貨的單。客人付款對到帳後，會自動出現在這裡。</p>{% endif %}
+{% endblock %}
