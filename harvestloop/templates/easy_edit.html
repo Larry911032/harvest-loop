@@ -3,6 +3,9 @@
 <h1>要幾份？</h1>
 <form method="post" id="edit">{% for p in products %}<div class="step"><span>{{ p.name }}</span><div>
 <button class="b" type="button" data-step="-1" aria-label="{{ p.name }} 少一個">−</button><input type="text" inputmode="numeric" name="qty_{{ p.id }}" value="{{ order['items'].get(p.id, 0) }}" aria-label="{{ p.name }} 幾份"><button class="b" type="button" data-step="1" aria-label="{{ p.name }} 多一個">＋</button></div></div><p></p>{% endfor %}
+<label>怎麼放<select name="keep">{% for k in ('', '冷藏', '冷凍', '常溫') %}<option value="{{ k }}" {{ 'selected' if order.keep == k }}>{{ k or '沒有說' }}</option>{% endfor %}</select></label>
+<label>哪一天<input type="date" name="ship_date" value="{{ order.ship_date }}"></label>
+<label>那天是<select name="date_is">{% for k, words in (('', '沒有說'), ('寄', '寄出去'), ('到', '要收到')) %}<option value="{{ k }}" {{ 'selected' if order.date_is == k }}>{{ words }}</option>{% endfor %}</select></label>
 <label>名字<input type="text" name="name" value="{{ order.name }}"></label><label>電話<input type="tel" name="phone" value="{{ order.phone }}"></label>
 {% if order.delivery == 'home' %}<label>地址<input type="text" name="address" value="{{ order.address }}"></label>{% endif %}
 <p>&nbsp;</p><button class="b go">改好了</button></form>

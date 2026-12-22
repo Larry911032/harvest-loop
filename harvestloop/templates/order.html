@@ -25,7 +25,7 @@
   <aside class="stack">
     <dl class="card facts"><dt>收件人</dt><dd>{{ order.name }}</dd><dt>電話</dt><dd>{{ order.phone or '沒留' }}</dd>
       <dt>{{ '取貨' if order.delivery == 'pickup' else '地址' }}</dt><dd>{{ '自取' if order.delivery == 'pickup' else order.address }}</dd>
-      {% if order.ship_date %}<dt>到貨</dt><dd>{{ order.ship_date }}</dd>{% endif %}
+      {% if order.keep %}<dt>保存</dt><dd>{{ order.keep }}</dd>{% endif %}{% if order.ship_date %}<dt>日期</dt><dd>{{ order|day }}</dd>{% endif %}
       {% if order.note %}<dt>備註</dt><dd>{{ order.note }}</dd>{% endif %}
       <dt>後五碼</dt><dd>{{ order.last5 or '還沒填' }}</dd></dl>
     {% set act = '/app/orders/' ~ order.id %}

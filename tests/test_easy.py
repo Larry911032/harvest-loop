@@ -6,7 +6,7 @@ from datetime import timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from harvestloop import auth, clock, db, money, orders
+from harvestloop import auth, clock, db, money, orders, wording
 from harvestloop.app import app
 
 from .conftest import NOW, awaiting, bank, draft, make_shop, pid
@@ -97,7 +97,10 @@ def test_easy_phone_cannot_open_settings_or_bank_account(grandpa, conn, shop):
 
 def test_family_can_sign_out_lost_phone(grandpa, conn, shop):
     auth.close_easy(conn, shop)
-    assert grandpa.get("/easy", follow_redirects=False).headers["location"] == "/login"
+    for path in ("", "/orders", "/money", "/ship", "/add"):  # 每一頁都進不去，也看不到是哪家店
+        page = grandpa.get(f"/easy{path}")
+        assert "這個過期了" in page.text and "看新訂單" not in page.text and "阿賢葡萄園" not in page.text
+    assert grandpa.get("/app/images/1", follow_redirects=False).headers["location"] == "/login"
 
 
 # ---------------------------------------------------------------- 每個畫面都要簡單
@@ -227,3 +230,79 @@ def test_photo_and_share_return_to_easy_mode(grandpa, conn, shop):
     assert reply.headers["location"].startswith("/easy")
     grandpa.post("/easy/add", data={"blob": "5斤1盒 0912345678 自取"})
     assert db.scalar(conn, "SELECT COUNT(*) FROM orders") == 1
+
+
+# ---------------------------------------------------------------- 冷藏冷凍、日期、再點一次連結
+
+COLD = "林太太 0912345678 彰化縣大村鄉中山路1號 巨峰5斤兩盒 冷藏 12/25寄"
+
+
+def test_cold_and_date_are_shown_from_order_to_packing(grandpa, conn, shop):
+    grandpa.post("/easy/add", data={"blob": COLD})
+    page = grandpa.get("/easy/orders")
+    assert_simple(page)
+    assert "冷藏" in main_of(page).split('class="said"')[0] and "12/25（五）寄出" in page.text
+    oid = db.scalar(conn, "SELECT id FROM orders WHERE shop_id=?", shop)
+    orders.confirm(conn, shop, oid)
+    money.record_cash(conn, shop, oid)
+    page = grandpa.get("/easy/ship")
+    assert_simple(page)
+    assert "冷藏" in main_of(page) and "12/25（五）寄出" in page.text
+
+
+def test_elder_can_fix_cold_and_date(grandpa, conn, shop):
+    oid = draft(conn, shop)
+    assert "冷凍" in grandpa.get(f"/easy/orders/{oid}/edit").text
+    grandpa.post(f"/easy/orders/{oid}/edit", data={f"qty_{pid(conn, shop)}": "1", "keep": "冷凍", "ship_date": "2026-12-26",
+                                                  "date_is": "到"})
+    order = orders.get(conn, shop, oid)
+    assert (order["keep"], order["ship_date"], order["date_is"]) == ("冷凍", "2026-12-26", "到")
+
+
+def test_same_link_works_again_on_the_same_phone(web, conn, shop):
+    """長輩只會回去點 LINE 裡同一個連結，已經登入過的手機要直接進去。"""
+    link = auth.new_invite(conn, shop)
+    web.post(f"/easy/enter/{link}")
+    again = web.get(f"/easy/enter/{link}")
+    assert again.url.path == "/easy" and again.status_code == 200
+    with TestClient(app, headers={"origin": "http://testserver"}) as other:
+        page = other.get(f"/easy/enter/{link}")
+        assert "請家人" in page.text and "看新訂單" not in page.text  # 別支手機不行
+
+
+def test_next_season_still_logged_in_and_never_asks_password(grandpa, conn, shop):
+    clock.freeze(NOW + timedelta(days=330))
+    assert grandpa.get("/easy").url.path == "/easy"
+    clock.freeze(NOW + timedelta(days=660))  # 有在用就會自動延長
+    assert "看新訂單" in grandpa.get("/easy").text
+    auth.close_easy(conn, shop)
+    page = grandpa.get("/easy")
+    assert "請家人" in page.text and "密碼" not in main_of(page)
+    assert_simple(page)
+
+
+def test_unsure_cold_is_asked_as_its_own_question(grandpa, conn, shop):
+    grandpa.post("/easy/add", data={"blob": COLD.replace("冷藏", "冷藏還是冷凍")})
+    page = grandpa.get("/easy/orders")
+    assert_simple(page)
+    assert "要冷藏還是冷凍" in page.text and "接這張單" not in page.text
+    oid = db.scalar(conn, "SELECT id FROM orders WHERE shop_id=?", shop)
+    grandpa.post(f"/easy/orders/{oid}/keep", data={"keep": "冷凍"})
+    page = grandpa.get("/easy/orders")
+    assert orders.get(conn, shop, oid)["keep"] == "冷凍" and "接這張單" in page.text
+
+
+def test_packing_total_keeps_cold_and_frozen_apart(conn, shop):
+    ids = [awaiting(conn, shop, items={pid(conn, shop): 2}, phone=f"09120000{n}0") for n in range(1, 3)]
+    for oid, keep in zip(ids, ("冷藏", "冷凍")):
+        conn.execute("UPDATE orders SET keep=? WHERE id=?", (keep, oid))
+    assert orders.packing([orders.get(conn, shop, o) for o in ids]) == {"巨峰5斤（冷藏）": 2, "巨峰5斤（冷凍）": 2}
+
+
+def test_customer_message_repeats_cold_and_date(conn, shop):
+    """客人看得到，寫錯了他自己會講。"""
+    oid = draft(conn, shop)
+    conn.execute("UPDATE orders SET keep='冷藏', ship_date='2026-12-25', date_is='寄' WHERE id=?", (oid,))
+    say = wording.confirmed(dict(conn.execute("SELECT * FROM shops WHERE id=?", (shop,)).fetchone()),
+                            orders.confirm(conn, shop, oid), "x")
+    assert "冷藏，12/25（五）寄出" in say

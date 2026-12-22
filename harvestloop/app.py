@@ -64,7 +64,9 @@ async def protect(request: Request, call_next):
 
 
 @app.exception_handler(NeedLogin)
-async def need_login(_: Request, __: NeedLogin):
+async def need_login(request: Request, __: NeedLogin):
+    if request.url.path.startswith("/easy"):  # 長輩沒有密碼，不能丟給他一個要密碼的畫面
+        return page(request, "easy_enter.html", shop=None, line=easy.share(easy.LOST))
     return RedirectResponse("/login", status_code=303)
 
 

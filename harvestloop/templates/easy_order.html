@@ -1,11 +1,13 @@
 {% extends "easy_base.html" %}
-{% block kind %}act{% endblock %}
+{% block kind %}act{{ ' tall' if ask.kind in ('which', 'keep') }}{% endblock %}
 {% set key = 'o' ~ order.id %}{% set act = '/easy/orders/' ~ order.id %}
 {% block main %}
 {% if ask.kind == 'which' %}<h1 data-read>他要哪一種？</h1><p data-read>他說要 {{ ask.qty }} 份，沒說是哪一種。</p>
+{% elif ask.kind == 'keep' %}<h1 data-read>要冷藏還是冷凍？</h1><p data-read>他有講到，可是看不清楚。</p>
 {% elif ask.kind == 'yes' %}<h1 data-read>{{ order.name }}要訂</h1>
 {% else %}<h1 data-read>{{ ask.title }}</h1><p data-read>{{ ask.detail }}</p>{% endif %}
-{% if order.lines %}<ul class="what" data-read>{% for l in order.lines %}<li>{{ l.name }}　{{ l.qty }} {{ units.get(l.product_id, '份') }}</li>{% endfor %}</ul>{% endif %}
+{% if order.lines and ask.kind != 'keep' %}<ul class="what" data-read>{% for l in order.lines %}<li>{{ l.name }}　{{ l.qty }} {{ units.get(l.product_id, '份') }}</li>{% endfor %}</ul>{% endif %}
+{% if ask.kind != 'keep' and (order.keep or order.ship_date) %}<p class="key2" data-read>{% if order.keep %}<b class="{{ {'冷藏': 'cool', '冷凍': 'ice'}.get(order.keep, '') }}">{{ order.keep }}</b>{% endif %}{% if order.ship_date %}<b>{{ order|day }}</b>{% endif %}</p>{% endif %}
 {% if ask.kind == 'yes' %}<p class="money" data-read>{{ order.total|money }} 元</p>
 {% for n in ask.notes %}<p class="care" data-read>{{ n }}</p>{% endfor %}
 <p class="box">{{ '他要自己來拿' if order.delivery == 'pickup' else order.address }}</p>{% endif %}
@@ -13,12 +15,13 @@
 {% if source and source.picture %}<img class="photo" src="/app/images/{{ source.picture }}" alt="客人傳的照片">{% endif %}
 <div class="bar" data-key="{{ key }}"><div>
 {% if ask.kind == 'which' %}{% for p in ask.options %}<form method="post" action="{{ act }}/which"><input type="hidden" name="product_id" value="{{ p.id }}"><button class="b go">{{ p.name }}</button></form>{% endfor %}
+{% elif ask.kind == 'keep' %}{% for k, words in (('冷藏', '冷藏'), ('冷凍', '冷凍'), ('常溫', '都不用')) %}<form method="post" action="{{ act }}/keep"><input type="hidden" name="keep" value="{{ k }}"><button class="b go">{{ words }}</button></form>{% endfor %}
 {% elif ask.kind == 'yes' %}<form method="post" action="{{ act }}/yes"><button class="b go">對，接這張單</button></form>
 {% elif ask.kind == 'contact' and order.phone and 'bad_phone' not in order.flags|map(attribute='code') %}<a class="b go" href="tel:{{ order.phone|replace('-', '') }}">打電話問他</a>
 {% endif %}
-<div class="pair">{% if ask.kind != 'which' %}<a class="b" href="{{ act }}/edit">{{ '不對，要改' if ask.kind == 'yes' else '我來填' }}</a>{% endif %}
+<div class="pair">{% if ask.kind not in ('which', 'keep') %}<a class="b" href="{{ act }}/edit">{{ '不對，要改' if ask.kind == 'yes' else '我來填' }}</a>{% endif %}
 <form method="post" action="/easy/help/{{ order.id }}"><button class="b">叫家人幫忙</button></form>
-{% if ask.kind == 'which' %}<a class="b" href="/easy/orders?skip={{ skip }},{{ key }}">等一下再看</a>{% endif %}</div>
+{% if ask.kind in ('which', 'keep') %}<a class="b" href="/easy/orders?skip={{ skip }},{{ key }}">等一下再看</a>{% endif %}</div>
 </div></div>
-{% if ask.kind != 'which' %}<a class="b small" href="/easy/orders?skip={{ skip }},{{ key }}">等一下再看，下一張</a>{% endif %}
+{% if ask.kind not in ('which', 'keep') %}<a class="b small" href="/easy/orders?skip={{ skip }},{{ key }}">等一下再看，下一張</a>{% endif %}
 {% endblock %}

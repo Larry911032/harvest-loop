@@ -34,6 +34,9 @@ def share(text: str) -> str:
     return "https://line.me/R/share?text=" + quote(text, safe="")
 
 
+LOST = "「收成」打不開了，請你再傳一次給我。"
+
+
 def _skip(value: str) -> set[str]:
     return set(re.findall(r"[omc]\d+", value)[:200])
 
@@ -46,16 +49,25 @@ def _waiting(conn, shop_id: int, status: str) -> list[dict]:
 
 @router.get("/enter/{token}")
 def enter(request: Request, conn: Conn, token: str):
-    """只顯示歡迎畫面。LINE 會預先讀取連結，所以不能在這裡就用掉。"""
-    return page(request, "easy_enter.html", shop=auth.invite_shop(conn, token))
+    """只顯示歡迎畫面。LINE 會預先讀取連結，所以不能在這裡就用掉。
+
+    用過的連結，在同一支手機再點一次要直接進去：長輩只會回去點 LINE 裡的同一個連結。
+    """
+    shop = auth.invite_shop(conn, token)
+    if shop is None and auth.session_shop(conn, request.cookies.get(COOKIE)):
+        return go("/easy")
+    return page(request, "easy_enter.html", shop=shop, line=share(LOST))
 
 
 @router.post("/enter/{token}")
 def enter_now(request: Request, conn: Conn, token: str):
     session = auth.use_invite(conn, token)
     if session is None:
-        return page(request, "easy_enter.html", shop=None)
-    reply = go("/easy")
+        return page(request, "easy_enter.html", shop=None, line=share(LOST))
+    return _stay(go("/easy"), session)
+
+
+def _stay(reply, session: str):
     reply.set_cookie(COOKIE, session, max_age=auth.EASY_DAYS * 86400, httponly=True, samesite="lax", secure=HTTPS)
     return reply
 
@@ -64,8 +76,12 @@ def enter_now(request: Request, conn: Conn, token: str):
 def home(request: Request, conn: Conn, shop: AnyShop):
     sid = shop["id"]
     todo = db.scalar(conn, "SELECT COUNT(*) FROM messages WHERE shop_id=? AND status='todo'", sid)
-    return screen(request, shop, "home", new=len(_waiting(conn, sid, "draft")) + todo,
-                  owed=len(_waiting(conn, sid, "awaiting")), ship=len(_waiting(conn, sid, "paid")))
+    reply = screen(request, shop, "home", new=len(_waiting(conn, sid, "draft")) + todo,
+                   owed=len(_waiting(conn, sid, "awaiting")), ship=len(_waiting(conn, sid, "paid")))
+    if shop["easy_only"]:  # 有在用就自動延長，下一季打開不用重新來過
+        auth.extend_easy(conn, request.cookies[COOKIE])
+        _stay(reply, request.cookies[COOKIE])
+    return reply
 
 
 @router.get("/add")
@@ -97,6 +113,8 @@ def _question(order: dict, products: dict) -> dict:
         return {"kind": "fix", "title": "東西不夠", "detail": codes["stock"]}
     if codes.keys() & {"no_items", "ambiguous", "same_as_before", "everything", "unknown_product"}:
         return {"kind": "fix", "title": "看不出來他要什麼", "detail": "請你自己選要幾份"}
+    if any(f["code"] == "keep" for f in order["flags"]):
+        return {"kind": "keep"}
     missing = [word for code, word in (("no_name", "名字"), ("no_phone", "電話"), ("bad_phone", "電話"), ("no_address", "地址"))
                if code in codes]
     if missing:
@@ -124,6 +142,12 @@ def new_orders(request: Request, conn: Conn, shop: AnyShop, skip: str = ""):
 @router.post("/orders/{order_id}/which")
 def which(conn: Conn, shop: AnyShop, order_id: int, product_id: Annotated[int, Form()]):
     orders.choose(conn, shop["id"], order_id, product_id)
+    return go("/easy/orders")
+
+
+@router.post("/orders/{order_id}/keep")
+def keep(conn: Conn, shop: AnyShop, order_id: int, keep: Text = ""):
+    orders.set_keep(conn, shop["id"], order_id, keep)
     return go("/easy/orders")
 
 
@@ -162,7 +186,7 @@ async def edit_save(request: Request, conn: Conn, shop: AnyShop, order_id: int):
     form = await request.form()
     items = {int(k[4:]): int(v) for k, v in form.items()
              if k.startswith("qty_") and k[4:].isdigit() and str(v).isdigit() and 0 < int(v) <= 9999}
-    fields = {k: str(form[k]) for k in ("name", "phone", "address", "delivery") if k in form}
+    fields = {k: str(form[k]) for k in ("name", "phone", "address", "delivery", "keep", "ship_date", "date_is") if k in form}
     if "address" in fields:
         fields["address"] = T.normalize(fields["address"])
     orders.update(conn, shop["id"], order_id, items, **fields)
@@ -264,13 +288,9 @@ def reminded(conn: Conn, shop: AnyShop, order_id: int):
 def ship(request: Request, conn: Conn, shop: AnyShop, skip: str = ""):
     skipped = _skip(skip)
     ready = sorted(_waiting(conn, shop["id"], "paid"), key=lambda o: (o["ship_date"] or "9999", o["id"]))
-    totals: dict[str, int] = {}
-    for order in ready:
-        for line in order["lines"]:
-            totals[line["name"]] = totals.get(line["name"], 0) + line["qty"]
     for order in ready:
         if f"o{order['id']}" not in skipped:
-            return screen(request, shop, "ship", order=order, skip=skip, totals=totals, left=len(ready))
+            return screen(request, shop, "ship", order=order, skip=skip, totals=orders.packing(ready), left=len(ready))
     return screen(request, shop, "done", title="沒有要寄的了")
 
 

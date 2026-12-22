@@ -122,12 +122,14 @@ def create_draft(conn: sqlite3.Connection, shop_id: int, found: Extraction, sour
     with db.tx(conn):
         cursor = conn.execute(
             "INSERT INTO orders (shop_id, customer_id, message_id, token, source, sender, name, phone, address,"
-            " delivery, last5, ship_date, note, parser, created_at, unknown, unclear) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            " delivery, last5, ship_date, note, parser, created_at, unknown, unclear,"
+            " keep, date_is) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (shop_id, customer_id, message_id, secrets.token_urlsafe(16), source, sender, found.name,
              T.format_phone(found.phone),
              found.address, found.delivery, found.last5, found.ship_date, found.note, found.parser, clock.iso(),
              json.dumps(found.unknown, ensure_ascii=False),
-             json.dumps(found.unclear if any(f.code == "ambiguous" for f in found.flags) else [])))
+             json.dumps(found.unclear if any(f.code == "ambiguous" for f in found.flags) else []),
+             found.keep, found.date_is))
         order_id = cursor.lastrowid
         _write_items(conn, shop_id, order_id, found.items)
         _reprice(conn, shop_id, order_id, found.flags)
@@ -173,7 +175,8 @@ def _duplicates(conn: sqlite3.Connection, shop_id: int, order: dict) -> int:
 # ---------------------------------------------------------------- 賣家動作
 
 MUST_RESOLVE = ("ambiguous", "same_as_before", "everything")  # 品項根本沒講清楚，不能直接確認
-FIELDS = ("name", "phone", "address", "delivery", "last5", "ship_date", "note")
+FIELDS = ("name", "phone", "address", "delivery", "last5", "ship_date", "note", "keep", "date_is")
+KEEPS = ("", "冷藏", "冷凍", "常溫")
 
 
 def update(conn: sqlite3.Connection, shop_id: int, order_id: int, items: dict[int, int], **fields: str) -> dict:
@@ -188,6 +191,8 @@ def update(conn: sqlite3.Connection, shop_id: int, order_id: int, items: dict[in
             raise OrderError("取貨方式不正確")
         if clean["ship_date"] and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", clean["ship_date"]):
             raise OrderError("日期格式不正確")
+        if clean["keep"] not in KEEPS or clean["date_is"] not in ("", "寄", "到"):
+            raise OrderError("保存方式或日期的選項不正確")
         memory.learn(conn, shop_id, order, items)
         conn.execute("UPDATE orders SET unknown='[]', unclear='[]', needs_help=0 WHERE id=?", (order_id,))
         conn.execute(f"UPDATE orders SET {', '.join(f'{k}=?' for k in FIELDS)} WHERE id=?",
@@ -245,6 +250,27 @@ def choose(conn: sqlite3.Connection, shop_id: int, order_id: int, product_id: in
                 doubts.append(Flag(**f))
         _reprice(conn, shop_id, order_id, doubts)
         log(conn, shop_id, order_id, "edited", "選了規格")
+
+
+def set_keep(conn: sqlite3.Connection, shop_id: int, order_id: int, keep: str) -> None:
+    """客人講得不清楚時，賣家點選冷藏或冷凍。只解決這一個疑問，其他的留著。"""
+    with db.tx(conn):
+        order = get(conn, shop_id, order_id)
+        if order["status"] != "draft" or keep not in KEEPS:
+            raise OrderError("這張單已經處理過了")
+        rest = json.dumps([f for f in order["flags"] if f["code"] != "keep"], ensure_ascii=False)
+        conn.execute("UPDATE orders SET keep=?, flags=? WHERE id=?", (keep, rest, order_id))
+        log(conn, shop_id, order_id, "edited", "選了保存方式")
+
+
+def packing(ready: list[dict]) -> dict[str, int]:
+    """這批總共要包什麼。冷藏和冷凍分開算，才不會裝錯箱。"""
+    totals: dict[str, int] = {}
+    for order in ready:
+        for line in order["lines"]:
+            name = line["name"] + (f"（{order['keep']}）" if order["keep"] else "")
+            totals[name] = totals.get(name, 0) + line["qty"]
+    return totals
 
 
 def reopen(conn: sqlite3.Connection, shop_id: int, order_id: int) -> None:

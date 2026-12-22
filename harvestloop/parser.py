@@ -90,6 +90,8 @@ class Extraction:
     delivery: str = "home"  # home / pickup
     last5: str = ""
     ship_date: str = ""  # YYYY-MM-DD
+    date_is: str = ""  # 上面那天是「寄」出還是「到」貨；沒講清楚就留空白
+    keep: str = ""  # 冷藏 / 冷凍 / 常溫；沒講或沒把握就留空白
     note: str = ""
     flags: list[Flag] = field(default_factory=list)
     parser: str = "rule"
@@ -180,6 +182,35 @@ def _find_name(body: str) -> tuple[str, str]:
             if not NOT_NAME_RE.match(match.group(1)):
                 return match.group(1), _blank(body, *match.span(1))
     return "", body
+
+
+KEEP_RE = re.compile(r"冷藏|冷凍|常溫")
+KEEP_DOUBT_RE = re.compile(r"(?:不要|不用|不能|不可|別|免|不)\s*(?:用|寄)?\s*(?:冷藏|冷凍|常溫)"
+                           r"|(?:冷藏|冷凍|常溫)\S{0,4}[嗎?]|還是\s*(?:冷藏|冷凍|常溫)")
+
+
+def _find_keep(body: str, catalog: list[Product]) -> tuple[str, bool]:
+    """回傳（怎麼保存, 是不是沒把握）。寄錯溫度東西會壞，所以只有講得很明白才採用。"""
+    for pattern, _ in _alias_table(catalog):  # 「冷凍荔枝」是商品名稱，不是在說怎麼寄
+        body = pattern.sub(" ", body)
+    said = set(KEEP_RE.findall(body))
+    if len(said) == 1 and not KEEP_DOUBT_RE.search(body):
+        return said.pop(), False
+    return "", bool(said)
+
+
+_BETWEEN = r"^\s*(?:之?前|早上|上午|中午|下午|晚上|左右|當天|要|能|可以|再|幫我|就|用?冷藏|用?冷凍|用?常溫)*\s*"
+_ARRIVE_AFTER = re.compile(_BETWEEN + r"(?:寄到|送到|到(?!\s*(?:週|周|禮拜|星期|\d))|收|拿|取(?!消)|用(?!黑|宅|冷|常))")
+_SEND_AFTER = re.compile(_BETWEEN + r"(?:寄|出(?!門|國|差|去))")
+_ARRIVE_BEFORE = re.compile(r"(?:到貨|收到|送達|寄到|送到)日?期?\s*[:是]?\s*$")
+_SEND_BEFORE = re.compile(r"(?:寄出|出貨|寄送|寄)日?期?\s*[:是]?\s*$")
+
+
+def _date_kind(before: str, after: str) -> str:
+    """「12/25 寄」和「12/25 到」差一天，不能混在一起。"""
+    if _ARRIVE_AFTER.search(after) or _ARRIVE_BEFORE.search(before):
+        return "到"
+    return "寄" if _SEND_AFTER.search(after) or _SEND_BEFORE.search(before) else ""
 
 
 def _find_date(body: str, today: date) -> tuple[str, bool, str]:
@@ -411,9 +442,19 @@ def parse(message: str, catalog: list[Product], sender: str = "", today: date | 
         out.name = sender
         out.flag("name_from_sender", f"沒寫收件人，先用 LINE 名稱「{sender}」")
 
+    before = body
     out.ship_date, guessed, body = _find_date(body, today)
-    if guessed:
-        out.flag("relative_date", f"到貨日是從口語推算的：{out.ship_date}")
+    if out.ship_date:
+        start = next(i for i, (a, b) in enumerate(zip(before, body)) if a != b)
+        end = max(i for i, (a, b) in enumerate(zip(before, body)) if a != b) + 1
+        out.date_is = _date_kind(before[:start], before[end:])
+        if guessed:
+            out.flag("relative_date", f"日期是從口語推算的：{T.day(out.ship_date)}")
+        if not out.date_is:
+            out.flag("date_kind", f"客人說 {T.day(out.ship_date)}，沒說是寄出還是收到")
+    out.keep, unsure = _find_keep(body, catalog)
+    if unsure:
+        out.flag("keep", "客人有講到冷藏、冷凍，但看不出要哪一種")
 
     _find_items(body, catalog, out)
 

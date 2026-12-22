@@ -3,5 +3,6 @@
 {% block main %}
 {% if shop %}<h1>{{ shop.name }}</h1><p>按下面的按鈕就可以開始，不用打密碼。</p>
 <form method="post"><button class="b go">開始用</button></form>
-{% else %}<h1>這個過期了</h1><p>請家人再傳一次給你。</p>{% endif %}
+{% else %}<h1>這個過期了</h1><p>請家人再傳一次給你。</p>
+<a class="b line" href="{{ line }}">用 LINE 跟家人說</a><p><a href="/login">我是家人</a></p>{% endif %}
 {% endblock %}

@@ -4,6 +4,7 @@
 {% block main %}
 <h1 data-read>{{ '拿給' if order.delivery == 'pickup' else '寄給' }}{{ order.name }}</h1>
 <ul class="what" data-read>{% for l in order.lines %}<li>{{ l.name }}　{{ l.qty }}</li>{% endfor %}</ul>
+{% if order.keep or order.ship_date %}<p class="key2" data-read>{% if order.keep %}<b class="{{ {'冷藏': 'cool', '冷凍': 'ice'}.get(order.keep, '') }}">{{ order.keep }}</b>{% endif %}{% if order.ship_date %}<b>{{ order|day }}</b>{% endif %}</p>{% endif %}
 <p class="box" data-read>{{ '他要自己來拿' if order.delivery == 'pickup' else order.address }}<br>{{ order.phone }}</p>
 {% if order.note %}<p class="care" data-read>{{ order.note }}</p>{% endif %}
 {% if left > 1 %}<p>全部 {{ left }} 張，一起要包：{% for n, q in totals.items() %}{{ n }} {{ q }}{{ '、' if not loop.last }}{% endfor %}</p>{% endif %}

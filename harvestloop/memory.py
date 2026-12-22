@@ -43,6 +43,7 @@ def recall(conn: sqlite3.Connection, shop_id: int, found: Extraction, sender: st
         last = db.rows(conn, "SELECT product_id, qty FROM order_items WHERE order_id=?", past[0]["id"])
         found.items = {r["product_id"]: r["qty"] for r in last if r["product_id"] in active}
         if found.items:
+            found.keep = found.keep or past[0]["keep"]
             found.flags = [f for f in found.flags if f.code != "same_as_before"]
             day = clock.local(past[0]["confirmed_at"], "%m/%d")
             found.flag("from_history", f"依照 {day} 的 {past[0]['code']} 帶入，請確認")

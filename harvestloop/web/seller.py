@@ -287,11 +287,7 @@ async def money_settle(request: Request, conn: Conn, shop: Shop, deposit_id: int
 def ship_page(request: Request, conn: Conn, shop: Shop):
     ready = orders.listing(conn, shop["id"], "paid")
     ready.sort(key=lambda o: (o["ship_date"] or "9999", o["id"]))
-    totals: dict[str, int] = {}
-    for o in ready:
-        for line in o["lines"]:
-            totals[line["name"]] = totals.get(line["name"], 0) + line["qty"]
-    return seller_page(request, conn, shop, "ship.html", "ship", ready=ready, totals=totals)
+    return seller_page(request, conn, shop, "ship.html", "ship", ready=ready, totals=orders.packing(ready))
 
 
 @router.get("/ship.csv")

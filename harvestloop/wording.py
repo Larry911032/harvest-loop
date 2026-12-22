@@ -5,10 +5,13 @@
 
 from __future__ import annotations
 
+from . import text as T
+
 
 def confirmed(shop: dict, order: dict, link: str) -> str:
     lines = "、".join(f"{line['name']}×{line['qty']}" for line in order["lines"])
-    return (f"{order['name']}您好，訂單 {order['code']} 已成立：{lines}，"
+    extra = "，".join(x for x in (order["keep"], T.day_label(order)) if x)  # 讓客人自己也核對一次
+    return (f"{order['name']}您好，訂單 {order['code']} 已成立：{lines}，{extra + '，' if extra else ''}"
             f"含運共 {order['total']:,} 元。\n匯款帳號：{shop['bank_name']} {shop['bank_account']}\n"
             f"匯款後請點這裡填後五碼，也可以看訂單進度：\n{link}")
 

@@ -7,6 +7,7 @@ import io
 import sqlite3
 
 from . import clock, db, plans
+from . import text as T
 
 MINUTES_PER_ORDER = 3  # 手動抄一張單的時間，假設值，畫面上會註明
 REMIND_AFTER_DAYS = 2
@@ -103,10 +104,10 @@ def _safe(cell: object) -> str:
 def shipping_csv(orders: list[dict]) -> bytes:
     out = io.StringIO()
     writer = csv.writer(out)
-    writer.writerow(["訂單編號", "收件人", "電話", "地址", "內容物", "總件數", "指定到貨日", "備註"])
+    writer.writerow(["訂單編號", "收件人", "電話", "地址", "內容物", "總件數", "保存", "指定日期", "備註"])
     for o in orders:
         writer.writerow([_safe(c) for c in (
             o["code"], o["name"], o["phone"], o["address"] if o["delivery"] == "home" else "自取",
             "、".join(f"{line['name']}×{line['qty']}" for line in o["lines"]),
-            sum(line["qty"] for line in o["lines"]), o["ship_date"], o["note"])])
+            sum(line["qty"] for line in o["lines"]), o["keep"], T.day_label(o), o["note"])])
     return out.getvalue().encode("utf-8-sig")  # 有 BOM，Excel 打開才不會亂碼

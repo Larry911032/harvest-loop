@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from datetime import date
 
 _DIGITS = {"零": 0, "〇": 0, "一": 1, "二": 2, "兩": 2, "三": 3, "四": 4, "五": 5,
            "六": 6, "七": 7, "八": 8, "九": 9}
@@ -73,3 +74,16 @@ def mask_address(address: str) -> str:
 def split_words(value: str) -> list[str]:
     """別名可以用頓號、逗號或換行隔開。"""
     return re.split(r"[、,，\n]+", value or "")
+
+
+def day(iso_day: str) -> str:
+    """2026-12-25 → 12/25（五）"""
+    when = date.fromisoformat(iso_day)
+    return f"{when.month}/{when.day}（{'一二三四五六日'[when.weekday()]}）"
+
+
+def day_label(order: dict) -> str:
+    """12/25（五）寄出／到貨。沒講清楚的就只寫日期。"""
+    if not order["ship_date"]:
+        return ""
+    return day(order["ship_date"]) + {"寄": "寄出", "到": "到貨"}.get(order["date_is"], "")

@@ -14,7 +14,7 @@ from datetime import timedelta
 from . import clock, db, plans
 
 SESSION_DAYS = 30
-EASY_DAYS = 180  # 長輩的手機登入久一點，免得一直要家人幫忙
+EASY_DAYS = 400  # 一年一季的作物，隔年打開還要能用；有在用就會自動延長
 INVITE_DAYS = 3
 _failures: dict[str, list[float]] = defaultdict(list)
 
@@ -114,6 +114,11 @@ def use_invite(conn: sqlite3.Connection, token: str) -> str | None:
         if shop is None or not conn.execute("DELETE FROM invites WHERE token_hash=?", (_digest(token),)).rowcount:
             return None
         return open_session(conn, shop["id"], easy=True)
+
+
+def extend_easy(conn: sqlite3.Connection, token: str) -> None:
+    conn.execute("UPDATE sessions SET expires_at=? WHERE token_hash=? AND easy=1",
+                 (clock.iso(clock.now() + timedelta(days=EASY_DAYS)), _digest(token)))
 
 
 def close_easy(conn: sqlite3.Connection, shop_id: int) -> int:

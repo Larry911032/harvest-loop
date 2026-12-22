@@ -8,7 +8,7 @@
   <section class="card"><table><tbody>{% for l in order.lines %}<tr><td>{{ l.name }} × {{ l.qty }}</td><td class="r">${{ (l.price * l.qty)|money }}</td></tr>{% endfor %}
     <tr><td>運費</td><td class="r">${{ order.shipping|money }}</td></tr><tr><td><b>總共</b></td><td class="r"><b>${{ order.total|money }}</b></td></tr>
     {% if order.received and order.due %}<tr><td>已收 ${{ order.received|money }}，還差</td><td class="r"><b>${{ order.due|money }}</b></td></tr>{% endif %}</tbody></table>
-    <p class="small soft">收件：{{ mask.mask_name(order.name) }}　{{ mask.mask_phone(order.phone) }}　{{ '自取' if order.delivery == 'pickup' else mask.mask_address(order.address) }}</p></section>
+    <p class="small soft">收件：{{ mask.mask_name(order.name) }}　{{ mask.mask_phone(order.phone) }}　{{ '自取' if order.delivery == 'pickup' else mask.mask_address(order.address) }}{% if order.keep %}　{{ order.keep }}{% endif %}{% if order.ship_date %}　{{ order|day }}{% endif %}</p></section>
   {% if order.status == 'awaiting' %}<section class="card stack-s"><h2>匯款 ${{ order.due|money }}</h2>
     {% if seller.bank_account %}<p>{{ seller.bank_name }}<br><b class="num" id="acct">{{ seller.bank_account }}</b></p><button type="button" data-copy="acct">複製帳號</button>
     {% else %}<p>匯款帳號請直接問賣家。</p>{% endif %}</section>

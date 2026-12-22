@@ -106,3 +106,29 @@ def test_split_plain_text_by_blank_line():
 def test_junk_never_crashes(junk):
     parse(junk, CATALOG, "", TODAY)
     split_messages(junk)
+
+
+@pytest.mark.parametrize("text,keep,unsure", [
+    ("5斤1盒 冷藏", "冷藏", False), ("5斤1盒 要冷凍的", "冷凍", False), ("5斤1盒 常溫寄就好", "常溫", False), 
+    ("5斤1盒", "", False),
+    ("5斤1盒 不要冷凍", "", True), ("5斤1盒冷藏 果乾1包常溫", "", True), ("5斤1盒 可以冷藏嗎 0912345678", "", True),
+])
+def test_keep_cold(text, keep, unsure):
+    r = parse(text, CATALOG, "", TODAY)
+    assert r.keep == keep and ("keep" in codes(r)) == unsure
+
+
+def test_cold_word_inside_product_name_is_not_a_request():
+    frozen = [Product(1, "冷凍荔枝", 300, ("荔枝",), "包")]
+    r = parse("冷凍荔枝2包", frozen, "", TODAY)
+    assert r.keep == "" and "keep" not in codes(r) and r.items == {1: 2}
+
+
+@pytest.mark.parametrize("text,kind", [
+    ("5斤1盒 12/30到", "到"), ("5斤1盒 12/30寄", "寄"), ("5斤1盒 禮拜五前收到", "到"), ("5斤1盒 明天出貨", "寄"),
+    ("5斤1盒 希望到貨日12/30", "到"), ("5斤1盒 12/30寄到台北", "到"), ("5斤1盒 12/30", ""),
+    ("5斤1盒 禮拜五用冷藏寄", "寄"), ("5斤1盒 12/30冷凍到貨", "到"), ("5斤1盒 禮拜五到禮拜日在家", ""), ("5斤1盒 明天出國", ""),
+])
+def test_date_says_send_or_arrive(text, kind):
+    r = parse(text, CATALOG, "", TODAY)
+    assert r.date_is == kind and ("date_kind" in codes(r)) == (kind == "")

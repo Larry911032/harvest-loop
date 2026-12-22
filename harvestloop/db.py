@@ -105,6 +105,7 @@ CREATE INDEX IF NOT EXISTS event_order ON events (order_id);
 NEW_COLUMNS = [("messages", "image_id", "INTEGER"), ("shops", "last_import_at", "TEXT"),
                ("orders", "unknown", "TEXT NOT NULL DEFAULT '[]'"),
                ("orders", "unclear", "TEXT NOT NULL DEFAULT '[]'"), ("orders", "needs_help", "INTEGER NOT NULL DEFAULT 0"),
+               ("orders", "keep", "TEXT NOT NULL DEFAULT ''"), ("orders", "date_is", "TEXT NOT NULL DEFAULT ''"),
                ("sessions", "easy", "INTEGER NOT NULL DEFAULT 0")]
 
 

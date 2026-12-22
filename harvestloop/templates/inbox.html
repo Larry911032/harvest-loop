@@ -44,8 +44,10 @@
           <option value="pickup" {{ 'selected' if d.delivery == 'pickup' }}>自取</option></select></label>
         <label class="wide">地址<input name="address" value="{{ d.address }}"></label>
       </div>
-      <details {{ 'open' if d.ship_date or d.last5 or d.note }}><summary>到貨日、後五碼、備註</summary><div class="fields">
-        <label>到貨日<input name="ship_date" type="date" value="{{ d.ship_date }}"></label>
+      <details {{ 'open' if d.ship_date or d.last5 or d.note or d.keep or d.flags|selectattr('code', 'equalto', 'keep')|list }}><summary>保存方式、日期、後五碼、備註</summary><div class="fields">
+        <label>保存方式<select name="keep">{% for k in ('', '冷藏', '冷凍', '常溫') %}<option value="{{ k }}" {{ 'selected' if d.keep == k }}>{{ k or '沒有說' }}</option>{% endfor %}</select></label>
+        <label>日期<input name="ship_date" type="date" value="{{ d.ship_date }}"></label>
+        <label>那天是<select name="date_is">{% for k, words in (('', '沒有說'), ('寄', '寄出'), ('到', '到貨')) %}<option value="{{ k }}" {{ 'selected' if d.date_is == k }}>{{ words }}</option>{% endfor %}</select></label>
         <label>匯款後五碼<input name="last5" value="{{ d.last5 }}" inputmode="numeric" maxlength="5"></label>
         <label>備註<input name="note" value="{{ d.note }}"></label>
       </div></details>

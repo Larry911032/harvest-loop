@@ -14,6 +14,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from .. import auth, clock, db, insights, plans, support
+from .. import text as T
 
 COOKIE = "harvest_session"
 FLASH = "harvest_flash"
@@ -30,6 +31,7 @@ EVENTS = {"draft": "建立草稿", "edited": "賣家修改", "confirmed": "賣�
 templates = Jinja2Templates(directory=Path(__file__).parent.parent / "templates")
 templates.env.filters["money"] = lambda v: f"{v or 0:,}"
 templates.env.filters["local"] = clock.local
+templates.env.filters["day"] = T.day_label
 templates.env.globals.update(STATUS=STATUS, PLAN_NAMES=PLAN_NAMES, INTENT=INTENT, EVENTS=EVENTS, plans=plans)
 
 
