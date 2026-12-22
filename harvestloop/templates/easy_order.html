@@ -9,6 +9,7 @@
 {% if order.lines and ask.kind != 'keep' %}<ul class="what" data-read>{% for l in order.lines %}<li>{{ l.name }}　{{ l.qty }} {{ units.get(l.product_id, '份') }}</li>{% endfor %}</ul>{% endif %}
 {% if ask.kind != 'keep' and (order.keep or order.ship_date) %}<p class="key2" data-read>{% if order.keep %}<b class="{{ {'冷藏': 'cool', '冷凍': 'ice'}.get(order.keep, '') }}">{{ order.keep }}</b>{% endif %}{% if order.ship_date %}<b>{{ order|day }}</b>{% endif %}</p>{% endif %}
 {% if ask.kind == 'yes' %}<p class="money" data-read>{{ order.total|money }} 元</p>
+{% if order.note %}<p class="care" data-read>{{ order.note }}</p>{% endif %}
 {% for n in ask.notes %}<p class="care" data-read>{{ n }}</p>{% endfor %}
 <p class="box">{{ '他要自己來拿' if order.delivery == 'pickup' else order.address }}</p>{% endif %}
 {% if source and source.body %}<p class="said">{{ source.body }}</p>{% endif %}

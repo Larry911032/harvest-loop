@@ -172,7 +172,7 @@ async def save_draft(request: Request, conn: Conn, shop: Shop, order_id: int):
     before = orders.get(conn, shop["id"], order_id)
     if form.get("then") == "confirm" and items == before["items"] and any(
             f["level"] == "block" and f["code"] in orders.MUST_RESOLVE for f in before["flags"]):
-        return go(f"/app/inbox#d{order_id}", "客人有品項沒講清楚，請先選好數量再確認（不需要的話，先按儲存）", bad=True)
+        return go(f"/app/inbox#d{order_id}", "這張單還有沒講清楚的地方（看上面的提醒），改好後先按儲存，再確認", bad=True)
     saved = orders.update(conn, shop["id"], order_id, items, **fields)
     if form.get("then") != "confirm":
         return go(f"/app/inbox#d{order_id}", "已儲存")

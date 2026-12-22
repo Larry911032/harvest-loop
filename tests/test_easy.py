@@ -306,3 +306,21 @@ def test_customer_message_repeats_cold_and_date(conn, shop):
     say = wording.confirmed(dict(conn.execute("SELECT * FROM shops WHERE id=?", (shop,)).fetchone()),
                             orders.confirm(conn, shop, oid), "x")
     assert "冷藏，12/25（五）寄出" in say
+
+
+def test_customer_wishes_follow_the_order_to_packing(grandpa, conn, shop):
+    grandpa.post("/easy/add", data={"blob": "林太太 0912345678 彰化縣大村鄉中山路1號 巨峰5斤兩盒 貨到付款 禮拜六不在"})
+    page = grandpa.get("/easy/orders")
+    assert_simple(page)
+    assert "貨到付款" in main_of(page).split('class="said"')[0]
+    oid = db.scalar(conn, "SELECT id FROM orders WHERE shop_id=?", shop)
+    orders.confirm(conn, shop, oid)
+    money.record_cash(conn, shop, oid)
+    assert "禮拜六不在" in grandpa.get("/easy/ship").text
+
+
+def test_two_places_tells_elder_to_get_help(grandpa, conn, shop):
+    grandpa.post("/easy/add", data={"blob": "王先生 5斤兩盒 台中市北區三民路1號 0911000111 還有台北市信義區松仁路1號"})
+    page = grandpa.get("/easy/orders")
+    assert_simple(page)
+    assert "兩個地方" in page.text and "接這張單" not in page.text

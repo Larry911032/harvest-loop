@@ -132,3 +132,50 @@ def test_cold_word_inside_product_name_is_not_a_request():
 def test_date_says_send_or_arrive(text, kind):
     r = parse(text, CATALOG, "", TODAY)
     assert r.date_is == kind and ("date_kind" in codes(r)) == (kind == "")
+
+
+ADDR = " 王小姐 0912345678 台南市東區中華東路1號"
+
+
+@pytest.mark.parametrize("text,day,kept", [
+    ("5斤1盒 禮拜六日不在不要寄", "", "禮拜六日不在"), ("5斤1盒 不要禮拜六寄", "", "不要禮拜六寄"),
+    ("5斤1盒 12/26沒人收", "", "12/26沒人"), ("5斤1盒 週末不方便", "", "週末不方便"),
+    ("5斤1盒 禮拜六不在，禮拜一寄", "2026-12-28", "禮拜六不在"), ("5斤1盒 禮拜六不在禮拜一再寄", "2026-12-28", "禮拜六不在"),
+])
+def test_days_the_customer_cannot_receive_are_not_ship_dates(text, day, kept):
+    """「禮拜六不要寄」記成禮拜六寄，意思就相反了。"""
+    r = parse(text + ADDR, CATALOG, "", TODAY)
+    assert r.ship_date == day and "avoid" in codes(r) and kept in r.note
+
+
+def test_plain_date_is_not_mistaken_for_a_day_to_avoid():
+    r = parse("5斤2盒不要太熟 禮拜六寄" + ADDR, CATALOG, "", TODAY)
+    assert r.ship_date == "2026-12-26" and "avoid" not in codes(r) and r.note == ""
+
+
+@pytest.mark.parametrize("text", ["5斤1盒 貨到付款", "5斤1盒 收到再付", "5斤1盒 可以到付嗎"])
+def test_cash_on_delivery_is_never_dropped(text):
+    r = parse(text + ADDR, CATALOG, "", TODAY)
+    assert "cod" in codes(r) and "貨到付款" in r.note
+    assert "cod" not in codes(parse("5斤1盒 收到付款通知" + ADDR, CATALOG, "", TODAY))
+
+
+@pytest.mark.parametrize("text", [
+    "5斤2盒送人 寄件人王大明0911222333 收件人李小華 0922333444 台北市大安區忠孝東路1號",
+    "收件人李小華 0922333444 台北市大安區忠孝東路1號\n寄件人王大明 0911222333\n5斤2盒",
+    "訂購人:王大明 0911222333 高雄市左營區博愛路2號 5斤2盒\n收件人:李小華 0922333444 台北市大安區忠孝東路1號",
+])
+def test_gift_goes_to_recipient_not_sender(text):
+    r = parse(text, CATALOG, "", TODAY)
+    assert (r.name, r.phone, r.address) == ("李小華", "0922-333-444", "台北市大安區忠孝東路1號")
+    assert r.items == {1: 2} and "gift" in codes(r) and "王大明" in r.note and "0911-222-333" in r.note
+
+
+def test_gift_without_recipient_phone_is_left_blank():
+    r = parse("5斤1盒 寄件人王大明0911222333 收件人李小華 台北市大安區忠孝東路1號", CATALOG, "", TODAY)
+    assert r.phone == "" and r.name == "李小華"
+
+
+def test_two_places_must_be_split_by_a_person():
+    r = parse("5斤跟3斤各一盒 台中市北區三民路1號 0911000111 台北市信義區松仁路1號 0922000222", CATALOG, "", TODAY)
+    assert any(f.code == "multi_recipient" and f.level == "block" for f in r.flags) and "松仁路1號" in r.note

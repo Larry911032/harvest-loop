@@ -69,6 +69,8 @@ def check(order: dict, catalog: dict[int, Product], duplicates: int = 0) -> list
             flags.append(Flag("no_phone", "缺電話", "block"))
         if not order["address"]:
             flags.append(Flag("no_address", "缺地址", "block"))
+        elif re.search(r"澎湖|金門縣|連江縣|馬祖|琉球鄉|小琉球|綠島|蘭嶼", order["address"]):
+            flags.append(Flag("island", "這是離島，運費可能不一樣，請先算好"))
         elif not re.search(r"號|門市|店", order["address"]):
             flags.append(Flag("short_address", "地址好像不完整（沒看到門牌或門市）"))
     if order["phone"] and not re.fullmatch(r"0\d{8,9}", T.digits(order["phone"])):

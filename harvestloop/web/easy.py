@@ -111,6 +111,8 @@ def _question(order: dict, products: dict) -> dict:
             return {"kind": "which", "options": options, "qty": unclear[0][1] or 1}
     if "stock" in codes:
         return {"kind": "fix", "title": "東西不夠", "detail": codes["stock"]}
+    if "multi_recipient" in codes:
+        return {"kind": "fix", "title": "要寄兩個地方", "detail": "要分成兩張單，請按「叫家人幫忙」"}
     if codes.keys() & {"no_items", "ambiguous", "same_as_before", "everything", "unknown_product"}:
         return {"kind": "fix", "title": "看不出來他要什麼", "detail": "請你自己選要幾份"}
     if any(f["code"] == "keep" for f in order["flags"]):

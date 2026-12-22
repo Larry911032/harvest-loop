@@ -184,6 +184,42 @@ def _find_name(body: str) -> tuple[str, str]:
     return "", body
 
 
+_DAYS = (r"(?:(?:(?:下下|下|這|本)?(?:週|周|禮拜|星期)[一二三四五六日天]+"
+         r"(?:[跟和、到或]?(?:週|周|禮拜|星期)?[一二三四五六日天])*)"
+         r"|大後天|後天|明天|今天|週末|周末|假日|平日|\d{1,2}\s*(?:/|月)\s*\d{1,2}(?:日|號)?)")
+_CANNOT = (r"(?:不在|沒在|沒人|不能收|無法收|不方便|沒空|不收"
+           r"|(?:不要|別|不用|不能|不可以?|勿)\s*(?:寄|送|到|出貨))")
+AVOID_RE = re.compile(rf"(?:不要|別|不能|不可以?)\s*(?:在)?\s*{_DAYS}\s*(?:寄|送|到)?"
+                      rf"|{_DAYS}[^\n\u2400,;。!?]{{0,6}}?{_CANNOT}(?:家)?(?:\s*{_CANNOT})*")
+COD_RE = re.compile(r"貨到(?:付|收|再|才)|(?<!收)到付(?!款)|收到(?:東西|貨|水果)?(?:後|再|才)+(?:付|匯|轉|給錢)|代收貨款|貨到")
+_SENDER_RE = re.compile(r"寄件(?:人|者)|送禮人|付款人|訂購(?:人|者)")
+_RECEIVER_RE = re.compile(r"收件(?:人|者)?|收貨人")
+
+
+def _split_gift(body: str) -> tuple[str, str]:
+    """送禮時有兩個人：付錢的和收貨的。把寄件人的電話地址先拿開，才不會寄到付錢的人家裡。
+
+    回傳（寄件人那段原文, 拿掉寄件人聯絡資料後的內容）。沒有同時寫兩個人就原樣退回。
+    """
+    sender, receiver = _SENDER_RE.search(body), _RECEIVER_RE.search(body)
+    if not sender or not receiver or re.match(r"\s*[:是]?\s*同", body[receiver.end():]):
+        return "", body
+    if sender.start() < receiver.start():
+        end = receiver.start()
+    else:
+        line = body.find("\n", sender.end())
+        end = line if line >= 0 else len(body)
+    part = body[sender.start():end]
+    hidden = part
+    for pattern in (PHONE_RE, ADDRESS_RE):
+        hidden = pattern.sub(lambda m: "\u2400" * len(m.group(0)), hidden)
+    name = re.match(rf"(?:{_SENDER_RE.pattern})\s*[:是]?\s*{SURNAME}(?:小姐|先生|太太|[\u4e00-\u9fff]{{1,2}})?", hidden)
+    if name:
+        hidden = "\u2400" * name.end() + hidden[name.end():]
+    who = [name.group(0) if name else sender.group(0)] + [T.format_phone(p) for p in PHONE_RE.findall(part)]
+    return " ".join(who), body[:sender.start()] + hidden + body[end:]
+
+
 KEEP_RE = re.compile(r"冷藏|冷凍|常溫")
 KEEP_DOUBT_RE = re.compile(r"(?:不要|不用|不能|不可|別|免|不)\s*(?:用|寄)?\s*(?:冷藏|冷凍|常溫)"
                            r"|(?:冷藏|冷凍|常溫)\S{0,4}[嗎?]|還是\s*(?:冷藏|冷凍|常溫)")
@@ -422,6 +458,7 @@ def parse(message: str, catalog: list[Product], sender: str = "", today: date | 
     out = Extraction()
     body = T.normalize(message)
 
+    gift, body = _split_gift(body)
     last5, body = _take(LAST5_RE, body)
     out.last5 = last5[-1] if last5 else ""
     phones, body = _take(PHONE_RE, body)  # 先抓電話，郵遞區號才不會吃到電話尾碼
@@ -431,9 +468,18 @@ def parse(message: str, catalog: list[Product], sender: str = "", today: date | 
         out.delivery = "pickup"
     out.address = (addresses + stores + [""])[0]
     out.phone = T.format_phone(phones[0]) if phones else ""
+    wishes: list[str] = []  # 看到了但系統不會自動處理的要求，寫進備註，一路帶到包貨
+    if gift:
+        wishes.append(gift)
+        out.flag("gift", "這張是送人的，請核對收件人的電話和地址")
     out.name, body = _find_name(body)
     if len({T.digits(p) for p in phones}) > 1 or len(set(addresses + stores)) > 1:
-        out.flag("multi_recipient", "看到不只一組電話或地址，可能要拆成兩張單")
+        places = list(dict.fromkeys(addresses + stores))
+        if len(places) > 1:
+            out.flag("multi_recipient", "要寄到兩個以上的地方，請拆成兩張單", "block")
+            wishes.append("還有另一個地址：" + "、".join(places[1:]))
+        else:
+            out.flag("multi_recipient", "看到不只一組電話，請確認要用哪一個")
     if not out.name:
         out.name, body = _guess_name(body)
         if out.name:
@@ -442,6 +488,14 @@ def parse(message: str, catalog: list[Product], sender: str = "", today: date | 
         out.name = sender
         out.flag("name_from_sender", f"沒寫收件人，先用 LINE 名稱「{sender}」")
 
+    away = [m.group(0).strip() for m in AVOID_RE.finditer(body)]
+    if away:  # 「禮拜六不要寄」不能當成要在禮拜六寄
+        body = AVOID_RE.sub(lambda m: "\u2400" * len(m.group(0)), body)
+        wishes += away
+        out.flag("avoid", "有講哪天不方便：" + "、".join(away))
+    if COD_RE.search(body):
+        wishes.append("客人說要貨到付款")
+        out.flag("cod", "客人說要貨到付款，請先跟他講好怎麼付")
     before = body
     out.ship_date, guessed, body = _find_date(body, today)
     if out.ship_date:
@@ -498,5 +552,7 @@ def parse(message: str, catalog: list[Product], sender: str = "", today: date | 
         if ASK_RE.search(body):
             out.flag("also_asks", "訊息裡還有問題要回覆")
     note = re.search(r"(?:備註|附註|麻煩|拜託|請幫我|希望)\s*[:]?\s*([^\n\u2400]{2,40})", body)
-    out.note = note.group(1).strip(" ,。") if note else ""
+    if note:
+        wishes.insert(0, note.group(1).strip(" ,。"))
+    out.note = "；".join(wishes)[:200]
     return out

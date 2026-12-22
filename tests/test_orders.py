@@ -191,3 +191,17 @@ def test_shipping_csv_blocks_spreadsheet_formula(conn, shop):
     money.record_cash(conn, shop, oid)
     text = insights.shipping_csv(orders.listing(conn, shop, "paid")).decode("utf-8-sig")
     assert "'=HYPERLINK" in text and "'+cmd" in text and "0912-345-678" in text
+
+
+def test_two_places_cannot_be_confirmed_by_mistake(conn, shop):
+    orders.take_messages(conn, shop, "王先生 5斤兩盒 台中市北區三民路1號 0911000111 還有台北市信義區松仁路1號")
+    oid = db.scalar(conn, "SELECT MAX(id) FROM orders WHERE shop_id=?", shop)
+    with pytest.raises(orders.OrderError):
+        orders.confirm(conn, shop, oid)
+
+
+def test_island_address_reminds_about_shipping_fee(conn, shop):
+    oid = draft(conn, shop, address="澎湖縣馬公市中正路1號")
+    assert "island" in {f["code"] for f in orders.get(conn, shop, oid)["flags"]}
+    oid = draft(conn, shop, address="台北市中正區金門街1號", phone="0912000000")
+    assert "island" not in {f["code"] for f in orders.get(conn, shop, oid)["flags"]}

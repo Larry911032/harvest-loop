@@ -174,7 +174,7 @@ def _duplicates(conn: sqlite3.Connection, shop_id: int, order: dict) -> int:
 
 # ---------------------------------------------------------------- 賣家動作
 
-MUST_RESOLVE = ("ambiguous", "same_as_before", "everything")  # 品項根本沒講清楚，不能直接確認
+MUST_RESOLVE = ("ambiguous", "same_as_before", "everything", "multi_recipient")  # 沒講清楚，不能直接確認
 FIELDS = ("name", "phone", "address", "delivery", "last5", "ship_date", "note", "keep", "date_is")
 KEEPS = ("", "冷藏", "冷凍", "常溫")
 
