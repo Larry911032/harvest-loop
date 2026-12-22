@@ -1,0 +1,14 @@
+{% extends "easy_base.html" %}
+{% block kind %}act{% endblock %}
+{% set key = 'o' ~ order.id %}
+{% block main %}
+{% if hint %}<h1 data-read>這筆是{{ order.name }}的嗎？</h1>
+<p data-read>銀行收到</p><p class="money" data-read>{{ hint.amount|money }} 元</p>{% if hint.last5 %}<p>帳號最後五個號碼</p><p class="key">{{ hint.last5 }}</p>{% endif %}
+<p class="care" data-read>{{ compare }}</p>
+{% else %}<h1 data-read>{{ order.name }}的錢進來了嗎？</h1><p class="money" data-read>{{ order.due|money }} 元</p>
+{% if order.last5 %}<p>帳號最後五個號碼</p><p class="key">{{ order.last5 }}</p>{% endif %}
+<p class="care" data-read>請看存摺，或打開銀行看。不要只看客人傳的照片。</p>
+{% endif %}
+<div class="bar" data-key="{{ key }}"><div><form method="post" action="/easy/money/{{ order.id }}/yes"><button class="b go">{{ '對，是他的' if hint else '有，收到了' }}</button></form>
+<div class="pair"><a class="b" href="{{ '/easy/money/' ~ order.id ~ '/notyet?skip=' ~ skip if late else '/easy/money?skip=' ~ skip ~ ',' ~ key }}">{{ '不知道' if hint else '還沒有' }}</a><form method="post" action="/easy/help/{{ order.id }}"><button class="b">叫家人幫忙</button></form></div></div></div>
+{% endblock %}

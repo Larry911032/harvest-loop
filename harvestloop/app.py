@@ -18,8 +18,8 @@ from .bankcsv import BankFileError
 from .orders import OrderError
 from .plans import QuotaExceeded
 from .vision import ImageError
-from .web import admin, api, public, seller
-from .web.deps import NeedLogin, go, page
+from .web import admin, api, easy, public, seller
+from .web.deps import EasyOnly, NeedLogin, go, page
 
 logging.basicConfig(level=logging.INFO)
 
@@ -35,7 +35,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="收成 HarvestLoop", version=__version__, lifespan=lifespan, docs_url=None, redoc_url=None,
               openapi_url=None)
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
-for module in (public, seller, admin, api):
+for module in (public, seller, easy, admin, api):
     app.include_router(module.router)
 
 
@@ -68,8 +68,15 @@ async def need_login(_: Request, __: NeedLogin):
     return RedirectResponse("/login", status_code=303)
 
 
+@app.exception_handler(EasyOnly)
+async def easy_only(_: Request, __: EasyOnly):
+    return RedirectResponse("/easy", status_code=303)
+
+
 @app.exception_handler(QuotaExceeded)
-async def quota(_: Request, error: QuotaExceeded):
+async def quota(request: Request, error: QuotaExceeded):
+    if request.url.path.startswith("/easy"):
+        return go("/easy", "這個月免費的張數用完了，請家人幫忙處理", bad=True)
     return go("/app/plan", str(error), bad=True)
 
 
@@ -82,6 +89,8 @@ async def explain(request: Request, error: Exception):
         return JSONResponse({"error": str(error)}, status_code=400)
     if request.method == "GET":
         return page(request, "error.html", 404, message=str(error))
+    if request.url.path.startswith("/easy"):
+        return go("/easy", str(error), bad=True)
     return go(_back(request, "/app"), str(error), bad=True)
 
 

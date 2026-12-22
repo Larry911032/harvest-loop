@@ -1,6 +1,6 @@
 [project]
 name = "harvestloop"
-version = "0.2.0"
+version = "0.3.0"
 description = "把 LINE 私訊變成收得到的錢：收單、對帳、出貨、回購的完整閉環"
 readme = "README.md"
 requires-python = ">=3.11"

@@ -1,0 +1,12 @@
+{% extends "easy_base.html" %}
+{% block kind %}act{% endblock %}
+{% set key = 'o' ~ order.id %}
+{% block main %}
+<h1 data-read>{{ '拿給' if order.delivery == 'pickup' else '寄給' }}{{ order.name }}</h1>
+<ul class="what" data-read>{% for l in order.lines %}<li>{{ l.name }}　{{ l.qty }}</li>{% endfor %}</ul>
+<p class="box" data-read>{{ '他要自己來拿' if order.delivery == 'pickup' else order.address }}<br>{{ order.phone }}</p>
+{% if order.note %}<p class="care" data-read>{{ order.note }}</p>{% endif %}
+{% if left > 1 %}<p>全部 {{ left }} 張，一起要包：{% for n, q in totals.items() %}{{ n }} {{ q }}{{ '、' if not loop.last }}{% endfor %}</p>{% endif %}
+<div class="bar" data-key="{{ key }}"><div><form method="post" action="/easy/ship/{{ order.id }}/yes"><button class="b go">{{ '拿走了' if order.delivery == 'pickup' else '寄出去了' }}</button></form>
+<div class="pair"><a class="b" href="/easy/ship?skip={{ skip }},{{ key }}">還沒寄</a><form method="post" action="/easy/help/{{ order.id }}"><button class="b">叫家人幫忙</button></form></div></div></div>
+{% endblock %}

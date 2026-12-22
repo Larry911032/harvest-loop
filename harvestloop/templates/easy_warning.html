@@ -1,0 +1,8 @@
+{% extends "easy_base.html" %}
+{% block kind %}act{% endblock %}
+{% block main %}
+<h1 data-read>小心，先不要寄東西</h1>
+<p class="stop" data-read>{% if claim.order %}{{ claim.order.name }}的{% endif %}匯款照片有問題：{{ why }}</p>
+{% if claim.picture %}<img class="photo" src="/app/images/{{ claim.picture }}" alt="客人傳的匯款照片">{% endif %}
+<div class="bar" data-key="c{{ claim.id }}"><div><a class="b go" href="/easy/money?skip={{ skip }},c{{ claim.id }}">知道了</a></div></div>
+{% endblock %}

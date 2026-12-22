@@ -92,7 +92,7 @@ def settle(conn: sqlite3.Connection, ledger: str, deposit_id: int, targets: list
                 shop_id = int(ledger.split(":")[1])
                 orders.log(conn, shop_id, target, "received", f"{part} 元" + ("（自動對帳）" if mode == "auto" else ""))
                 if part == due[target].amount:
-                    conn.execute("UPDATE orders SET status='paid', paid_at=? WHERE id=?", (clock.iso(), target))
+                    conn.execute("UPDATE orders SET status='paid', paid_at=?, needs_help=0 WHERE id=?", (clock.iso(), target))
         if left and ledger != PLATFORM:
             orders.log(conn, int(ledger.split(":")[1]), targets[-1], "overpaid", f"客人多付 {left} 元")
         conn.execute("UPDATE deposits SET state='matched' WHERE id=?", (deposit_id,))

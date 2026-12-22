@@ -1,0 +1,7 @@
+{% extends "easy_base.html" %}
+{% block main %}
+<p class="tick" aria-hidden="true">✓</p><h1 data-read>{{ title }}</h1>
+{% if line %}<a class="b line" href="{{ line }}">{{ '用 LINE 跟家人說' if family else '用 LINE 跟客人說' }}</a>{% endif %}
+<a class="b {{ 'go' if not line }}" href="{{ again }}">{{ '好，回首頁' if family else '下一張' }}</a>
+{% if undo %}<form method="post" action="{{ undo }}"><button class="b small">按錯了，退回去</button></form>{% endif %}
+{% endblock %}

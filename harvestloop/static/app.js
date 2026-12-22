@@ -26,10 +26,39 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").cat
 // 選好圖片就直接上傳，少按一次
 document.addEventListener("change", (event) => {
   if (event.target.matches("[data-autosend]") && event.target.files.length) {
-    event.target.form.querySelector("button").textContent = "讀取中，請稍等";
+    (event.target.form.querySelector("button") || event.target.previousElementSibling).textContent = "讀取中，請稍等";
     event.target.form.requestSubmit();
   }
 });
+
+// 簡單模式：加減按鈕
+document.addEventListener("click", (event) => {
+  const step = event.target.closest("[data-step]");
+  if (!step) return;
+  const box = step.parentElement.querySelector("input");
+  box.value = Math.max(0, Math.min(999, (Number(box.value) || 0) + Number(step.dataset.step)));
+});
+
+// 簡單模式：把重點唸出來。用手機內建的聲音，找不到中文聲音就不顯示按鈕
+const speak = document.querySelector("[data-speak]");
+if (speak && "speechSynthesis" in window) {
+  const voice = () => {
+    const all = speechSynthesis.getVoices();
+    return all.find((v) => /zh[-_]TW/i.test(v.lang)) || all.find((v) => /^zh/i.test(v.lang));
+  };
+  const ready = () => { speak.hidden = !voice(); };
+  ready();
+  speechSynthesis.addEventListener?.("voiceschanged", ready);
+  speak.addEventListener("click", () => {
+    speechSynthesis.cancel();
+    const words = [...document.querySelectorAll("[data-read]")].map((e) => e.innerText.trim()).filter(Boolean).join("。");
+    const talk = new SpeechSynthesisUtterance(words);
+    talk.voice = voice();
+    talk.lang = talk.voice.lang;
+    talk.rate = 0.85;
+    speechSynthesis.speak(talk);
+  });
+}
 
 // 首頁試算
 const calc = document.getElementById("calc");

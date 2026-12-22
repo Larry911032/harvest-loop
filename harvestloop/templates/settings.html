@@ -15,6 +15,12 @@
     <label>Channel secret{% if shop.line_secret %}（已設定，留空表示不改）{% endif %}<input name="line_secret" type="password" autocomplete="off"></label></section>
   <button class="main">儲存設定</button>
 </form>
+<section class="card stack-s" id="easy"><h2>給長輩用的簡單模式</h2>
+  <p class="soft">字大、一次只問一件事、按錯可以退回。由你先放好商品和帳號，長輩只要看單、收錢、寄貨。長輩的手機打不開收款帳號和設定。</p>
+  {% if easy %}<p>用 LINE 傳給長輩，點開按「開始用」就進去了，不用密碼。3 天內有效，只能用一次。</p>
+  <p class="copy" id="easylink">{{ easy }}</p><button type="button" class="main" data-copy="easylink">複製連結</button>
+  {% else %}<div class="row"><form method="post" action="/app/settings/easy"><button class="main">產生長輩的連結</button></form><a class="btn" href="/easy">我先看看長什麼樣</a>
+    <form method="post" action="/app/settings/easy/close"><button class="quiet" data-ask="長輩的手機要重新用連結進入，確定嗎？">手機弄丟了，全部登出</button></form></div>{% endif %}</section>
 <section class="card stack-s" id="extension"><h2>Chrome 擴充功能（選用）</h2>
   <p class="soft">在電腦上看 LINE 官方帳號、Messenger 或 IG 時，選取文字或框一塊畫面，就能直接送進「收單」。</p>
   {% if token %}<p>把下面兩個貼到擴充功能的設定。代碼只會顯示這一次。</p>

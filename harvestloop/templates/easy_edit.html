@@ -1,0 +1,10 @@
+{% extends "easy_base.html" %}
+{% block main %}
+<h1>要幾份？</h1>
+<form method="post" id="edit">{% for p in products %}<div class="step"><span>{{ p.name }}</span><div>
+<button class="b" type="button" data-step="-1" aria-label="{{ p.name }} 少一個">−</button><input type="text" inputmode="numeric" name="qty_{{ p.id }}" value="{{ order['items'].get(p.id, 0) }}" aria-label="{{ p.name }} 幾份"><button class="b" type="button" data-step="1" aria-label="{{ p.name }} 多一個">＋</button></div></div><p></p>{% endfor %}
+<label>名字<input type="text" name="name" value="{{ order.name }}"></label><label>電話<input type="tel" name="phone" value="{{ order.phone }}"></label>
+{% if order.delivery == 'home' %}<label>地址<input type="text" name="address" value="{{ order.address }}"></label>{% endif %}
+<p>&nbsp;</p><button class="b go">改好了</button></form>
+<form method="post" action="/easy/orders/{{ order.id }}/no"><button class="b small" data-ask="這張單不接了嗎？">這張不接了</button></form>
+{% endblock %}

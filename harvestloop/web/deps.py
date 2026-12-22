@@ -24,7 +24,8 @@ PLAN_NAMES = {"free": "免費版", "trial": "試用中", "gift": "推薦贈送",
 INTENT = {"payment": "回報匯款", "change": "想改單", "cancel": "想取消", "question": "在問問題", "other": "其他"}
 EVENTS = {"draft": "建立草稿", "edited": "賣家修改", "confirmed": "賣家確認成立", "received": "收到款項",
           "overpaid": "多付", "unsettled": "拿掉款項", "reminded": "提醒付款", "last5": "填寫後五碼",
-          "shipped": "出貨", "cancelled": "取消", "refunded": "已退款"}
+          "shipped": "出貨", "cancelled": "取消", "refunded": "已退款", "reopened": "按錯，退回",
+          "unshipped": "按錯，收回寄出", "asked_help": "請家人幫忙"}
 
 templates = Jinja2Templates(directory=Path(__file__).parent.parent / "templates")
 templates.env.filters["money"] = lambda v: f"{v or 0:,}"
@@ -34,6 +35,10 @@ templates.env.globals.update(STATUS=STATUS, PLAN_NAMES=PLAN_NAMES, INTENT=INTENT
 
 class NeedLogin(Exception):
     pass
+
+
+class EasyOnly(Exception):
+    """長輩的手機只能用簡單模式。"""
 
 
 def get_db():
@@ -47,14 +52,23 @@ def get_db():
 Conn = Annotated[sqlite3.Connection, Depends(get_db)]
 
 
-def current_shop(request: Request, conn: Conn) -> sqlite3.Row:
+def any_shop(request: Request, conn: Conn) -> sqlite3.Row:
     shop = auth.session_shop(conn, request.cookies.get(COOKIE))
     if shop is None:
         raise NeedLogin
     return shop
 
 
-Shop = Annotated[sqlite3.Row, Depends(current_shop)]
+AnyShop = Annotated[sqlite3.Row, Depends(any_shop)]
+
+
+def full_shop(shop: AnyShop) -> sqlite3.Row:
+    if shop["easy_only"]:
+        raise EasyOnly
+    return shop
+
+
+Shop = Annotated[sqlite3.Row, Depends(full_shop)]
 
 
 def base_url(request: Request) -> str:

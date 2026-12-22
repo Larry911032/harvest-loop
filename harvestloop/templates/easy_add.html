@@ -1,0 +1,7 @@
+{% extends "easy_base.html" %}
+{% block main %}
+<h1 data-read>把客人的照片放進來</h1>
+<form method="post" action="/app/inbox/images" enctype="multipart/form-data"><label class="b go file"><span>選照片</span><input type="file" name="files" accept="image/*" multiple data-autosend aria-label="選照片"></label></form>
+<p>LINE 講話的畫面、匯款的照片，都可以。</p>
+<form method="post"><label>也可以貼上客人打的字<textarea name="blob"></textarea></label><p>&nbsp;</p><button class="b">放進來</button></form>
+{% endblock %}

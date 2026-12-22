@@ -89,6 +89,8 @@ CREATE TABLE IF NOT EXISTS tickets (
 CREATE TABLE IF NOT EXISTS ticket_notes (
   id INTEGER PRIMARY KEY, ticket_id INTEGER NOT NULL REFERENCES tickets(id), who TEXT NOT NULL, body TEXT NOT NULL,
   at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS invites (
+  token_hash TEXT PRIMARY KEY, shop_id INTEGER NOT NULL REFERENCES shops(id), expires_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS api_tokens (
   token_hash TEXT PRIMARY KEY, shop_id INTEGER NOT NULL REFERENCES shops(id), kind TEXT NOT NULL, created_at TEXT NOT NULL,
   used_at TEXT);
@@ -101,7 +103,9 @@ CREATE INDEX IF NOT EXISTS event_order ON events (order_id);
 
 # 舊版資料庫升級時補上的欄位：(表, 欄位, 型別)
 NEW_COLUMNS = [("messages", "image_id", "INTEGER"), ("shops", "last_import_at", "TEXT"),
-               ("orders", "unknown", "TEXT NOT NULL DEFAULT '[]'")]
+               ("orders", "unknown", "TEXT NOT NULL DEFAULT '[]'"),
+               ("orders", "unclear", "TEXT NOT NULL DEFAULT '[]'"), ("orders", "needs_help", "INTEGER NOT NULL DEFAULT 0"),
+               ("sessions", "easy", "INTEGER NOT NULL DEFAULT 0")]
 
 
 def default_path() -> str:

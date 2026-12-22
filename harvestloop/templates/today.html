@@ -1,6 +1,7 @@
 {% extends "seller_base.html" %}
 {% block title %}今天｜收成{% endblock %}
 {% block main %}
+{% if todo.help %}<section class="flash bad stack-s"><h2>長輩看不懂，請你幫忙</h2>{% for o in todo.help %}<p><a href="{{ '/app/inbox#d' ~ o.id if o.status == 'draft' else '/app/orders/' ~ o.id }}">{{ o.code or '新訂單' }} {{ o.name or '沒有名字' }}</a></p>{% endfor %}</section>{% endif %}
 <div class="cols two">
   <section class="card stack-s">
     <h2>現在要做的事</h2>

@@ -10,7 +10,7 @@ from fastapi.responses import Response
 from .. import auth, claims, clock, db, insights, memory, money, orders, plans, support, vision, wording
 from .. import text as T
 from ..parser import Extraction
-from .deps import Conn, Shop, base_url, go, seller_page
+from .deps import AnyShop, Conn, Shop, base_url, go, seller_page
 
 router = APIRouter(prefix="/app")
 Text = Annotated[str, Form()]
@@ -30,6 +30,8 @@ def today(request: Request, conn: Conn, shop: Shop):
     todo = {
         "drafts": db.scalar(conn, "SELECT COUNT(*) FROM orders WHERE shop_id=? AND status='draft'", sid),
         "messages": db.scalar(conn, "SELECT COUNT(*) FROM messages WHERE shop_id=? AND status='todo'", sid),
+        "help": db.rows(conn, "SELECT * FROM orders WHERE shop_id=? AND needs_help=1 AND status IN"
+                              " ('draft','awaiting','paid')", sid),
         "deposits": len(money.pending(conn, money.ledger_of(sid))),
         "overdue": money.to_remind(conn, sid),
         "low": db.rows(conn, "SELECT * FROM products WHERE shop_id=? AND active=1 AND stock IS NOT NULL AND stock<=5"
@@ -60,8 +62,10 @@ def inbox(request: Request, conn: Conn, shop: Shop):
 
 
 @router.post("/inbox/images")
-def upload(conn: Conn, shop: Shop, files: Annotated[list[UploadFile], File()], text: Text = ""):
+def upload(conn: Conn, shop: AnyShop, files: Annotated[list[UploadFile], File()], text: Text = ""):
     """上傳圖片，或從手機「分享」進來。一張讀不出來不影響其他張。"""
+    if shop["easy_only"] and not orders.catalog(conn, shop["id"]):
+        return go("/easy", "還沒放上賣的東西，請家人先幫忙弄", bad=True)
     if not orders.catalog(conn, shop["id"]):
         return go("/app/products", "請先放上商品，系統才看得懂客人在訂什麼", bad=True)
     total, problems = {"drafts": 0, "todo": 0, "skipped": 0, "slips": 0}, []
@@ -70,7 +74,7 @@ def upload(conn: Conn, shop: Shop, files: Annotated[list[UploadFile], File()], t
         for key, value in orders.take_messages(conn, shop["id"], text).items():
             total[key] += value
     elif not files:
-        return go("/app/inbox", "還沒選圖片", bad=True)
+        return go("/easy/add" if shop["easy_only"] else "/app/inbox", "還沒選圖片", bad=True)
     for file in files[:MAX_IMAGES]:
         try:
             for key, value in claims.take_image(conn, shop["id"], file.file.read(vision.MAX_BYTES + 1)).items():
@@ -82,6 +86,9 @@ def upload(conn: Conn, shop: Shop, files: Annotated[list[UploadFile], File()], t
     words = {"drafts": "{} 張草稿", "slips": "{} 張轉帳截圖", "todo": "{} 則其他訊息", "skipped": "{} 則之前讀過"}
     parts = [words[k].format(v) for k, v in total.items() if v]
     message = "讀到 " + "、".join(parts) + "。" if parts else ""
+    if shop["easy_only"]:
+        done = "好了，照片讀進來了" if total["drafts"] or total["slips"] or total["todo"] else "這張之前放過了"
+        return go("/easy", done if parts else "這張照片看不清楚，請換一張或叫家人幫忙", bad=not parts)
     only_slips = total["slips"] and not (total["drafts"] or total["todo"])
     return go("/app/money#claims" if only_slips else "/app/inbox", message + "；".join(dict.fromkeys(problems)),
               bad=not parts)
@@ -94,7 +101,7 @@ def share_fallback():
 
 
 @router.get("/images/{image_id}")
-def image(conn: Conn, shop: Shop, image_id: int):
+def image(conn: Conn, shop: AnyShop, image_id: int):
     data = db.scalar(conn, "SELECT jpeg FROM images WHERE id=? AND shop_id=?", image_id, shop["id"])
     if data is None:
         raise HTTPException(404)
@@ -356,6 +363,19 @@ def settings_save(conn: Conn, shop: Shop, name: Text = "", bank_name: Text = "",
     if line_secret.strip():  # 留空表示不改，畫面上也不會把舊的顯示出來
         conn.execute("UPDATE shops SET line_secret=? WHERE id=?", (line_secret.strip()[:80], shop["id"]))
     return go("/app/settings", "已儲存")
+
+
+@router.post("/settings/easy")
+def easy_link(request: Request, conn: Conn, shop: Shop):
+    link = f"{base_url(request)}/easy/enter/{auth.new_invite(conn, shop['id'])}"
+    return seller_page(request, conn, shop, "settings.html", "settings", easy=link, site=base_url(request),
+                       hook=f"{base_url(request)}/line/webhook/{shop['slug']}")
+
+
+@router.post("/settings/easy/close")
+def easy_close(conn: Conn, shop: Shop):
+    count = auth.close_easy(conn, shop["id"])
+    return go("/app/settings", f"已讓 {count} 支手機的簡單模式失效")
 
 
 @router.post("/settings/token")

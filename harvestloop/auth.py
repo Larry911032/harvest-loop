@@ -14,6 +14,8 @@ from datetime import timedelta
 from . import clock, db, plans
 
 SESSION_DAYS = 30
+EASY_DAYS = 180  # 長輩的手機登入久一點，免得一直要家人幫忙
+INVITE_DAYS = 3
 _failures: dict[str, list[float]] = defaultdict(list)
 
 
@@ -74,19 +76,50 @@ def _digest(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def open_session(conn: sqlite3.Connection, shop_id: int) -> str:
+def open_session(conn: sqlite3.Connection, shop_id: int, easy: bool = False) -> str:
+    """easy 的登入只能用簡單模式，碰不到收款帳號和設定。"""
     token = secrets.token_urlsafe(32)
     conn.execute("DELETE FROM sessions WHERE expires_at<?", (clock.iso(),))
-    conn.execute("INSERT INTO sessions VALUES (?,?,?)",
-                 (_digest(token), shop_id, clock.iso(clock.now() + timedelta(days=SESSION_DAYS))))
+    days = EASY_DAYS if easy else SESSION_DAYS
+    conn.execute("INSERT INTO sessions (token_hash, shop_id, expires_at, easy) VALUES (?,?,?,?)",
+                 (_digest(token), shop_id, clock.iso(clock.now() + timedelta(days=days)), int(easy)))
     return token
 
 
 def session_shop(conn: sqlite3.Connection, token: str | None) -> sqlite3.Row | None:
     if not token:
         return None
-    return db.one(conn, "SELECT s.* FROM sessions x JOIN shops s ON s.id=x.shop_id"
+    return db.one(conn, "SELECT s.*, x.easy AS easy_only FROM sessions x JOIN shops s ON s.id=x.shop_id"
                         " WHERE x.token_hash=? AND x.expires_at>?", _digest(token), clock.iso())
+
+
+def new_invite(conn: sqlite3.Connection, shop_id: int) -> str:
+    """家人產生、傳給長輩的一次性連結，點了就進簡單模式，不用帳號密碼。"""
+    token = secrets.token_urlsafe(24)
+    conn.execute("DELETE FROM invites WHERE shop_id=? OR expires_at<?", (shop_id, clock.iso()))
+    conn.execute("INSERT INTO invites VALUES (?,?,?)",
+                 (_digest(token), shop_id, clock.iso(clock.now() + timedelta(days=INVITE_DAYS))))
+    return token
+
+
+def invite_shop(conn: sqlite3.Connection, token: str) -> sqlite3.Row | None:
+    return db.one(conn, "SELECT s.* FROM invites i JOIN shops s ON s.id=i.shop_id WHERE i.token_hash=? AND i.expires_at>?",
+                  _digest(token), clock.iso())
+
+
+def use_invite(conn: sqlite3.Connection, token: str) -> str | None:
+    """用掉連結並登入。兩支手機同時點，只有一支會成功。"""
+    with db.tx(conn):
+        shop = invite_shop(conn, token)
+        if shop is None or not conn.execute("DELETE FROM invites WHERE token_hash=?", (_digest(token),)).rowcount:
+            return None
+        return open_session(conn, shop["id"], easy=True)
+
+
+def close_easy(conn: sqlite3.Connection, shop_id: int) -> int:
+    """手機弄丟時，讓所有簡單模式的登入失效。"""
+    conn.execute("DELETE FROM invites WHERE shop_id=?", (shop_id,))
+    return conn.execute("DELETE FROM sessions WHERE shop_id=? AND easy=1", (shop_id,)).rowcount
 
 
 def new_token(conn: sqlite3.Connection, shop_id: int, kind: str) -> str:

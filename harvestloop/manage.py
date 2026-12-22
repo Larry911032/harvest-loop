@@ -22,7 +22,7 @@ DELETE = [
     "DELETE FROM ticket_notes WHERE ticket_id IN (SELECT id FROM tickets WHERE shop_id=:shop)",
     *(f"DELETE FROM {t} WHERE shop_id=:shop" for t in (
         "claims", "events", "orders", "messages", "images", "customers", "lessons", "products", "tickets", "invoices",
-        "api_tokens", "sessions")),
+        "api_tokens", "invites", "sessions")),
     "UPDATE shops SET referred_by=NULL WHERE referred_by=:shop",
     "DELETE FROM shops WHERE id=:shop",
 ]

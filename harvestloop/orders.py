@@ -122,11 +122,12 @@ def create_draft(conn: sqlite3.Connection, shop_id: int, found: Extraction, sour
     with db.tx(conn):
         cursor = conn.execute(
             "INSERT INTO orders (shop_id, customer_id, message_id, token, source, sender, name, phone, address,"
-            " delivery, last5, ship_date, note, parser, created_at, unknown) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            " delivery, last5, ship_date, note, parser, created_at, unknown, unclear) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (shop_id, customer_id, message_id, secrets.token_urlsafe(16), source, sender, found.name,
              T.format_phone(found.phone),
              found.address, found.delivery, found.last5, found.ship_date, found.note, found.parser, clock.iso(),
-             json.dumps(found.unknown, ensure_ascii=False)))
+             json.dumps(found.unknown, ensure_ascii=False),
+             json.dumps(found.unclear if any(f.code == "ambiguous" for f in found.flags) else [])))
         order_id = cursor.lastrowid
         _write_items(conn, shop_id, order_id, found.items)
         _reprice(conn, shop_id, order_id, found.flags)
@@ -188,7 +189,7 @@ def update(conn: sqlite3.Connection, shop_id: int, order_id: int, items: dict[in
         if clean["ship_date"] and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", clean["ship_date"]):
             raise OrderError("日期格式不正確")
         memory.learn(conn, shop_id, order, items)
-        conn.execute("UPDATE orders SET unknown='[]' WHERE id=?", (order_id,))
+        conn.execute("UPDATE orders SET unknown='[]', unclear='[]', needs_help=0 WHERE id=?", (order_id,))
         conn.execute(f"UPDATE orders SET {', '.join(f'{k}=?' for k in FIELDS)} WHERE id=?",
                      (*clean.values(), order_id))
         _write_items(conn, shop_id, order_id, items)
@@ -217,10 +218,65 @@ def confirm(conn: sqlite3.Connection, shop_id: int, order_id: int) -> dict:
                 raise OrderError("庫存不足")
         number = db.scalar(conn, "UPDATE shops SET next_no=next_no+1 WHERE id=? RETURNING next_no-1", shop_id)
         customer_id = _customer(conn, shop_id, order)
-        conn.execute("UPDATE orders SET status='awaiting', code=?, customer_id=?, confirmed_at=?, flags='[]' WHERE id=?",
+        conn.execute("UPDATE orders SET status='awaiting', code=?, customer_id=?, confirmed_at=?, flags='[]',"
+                     " needs_help=0 WHERE id=?",
                      (f"H{number}", customer_id, clock.iso(), order_id))
         log(conn, shop_id, order_id, "confirmed", f"H{number}")
         return get(conn, shop_id, order_id)
+
+
+def choose(conn: sqlite3.Connection, shop_id: int, order_id: int, product_id: int) -> None:
+    """客人只說「巨峰兩盒」時，賣家點選是哪一種。一次解決一個，不影響其他還沒確認的疑問。"""
+    with db.tx(conn):
+        order = get(conn, shop_id, order_id)
+        unclear = json.loads(order["unclear"])
+        if order["status"] != "draft" or not unclear or product_id not in unclear[0][0]:
+            raise OrderError("這張單已經處理過了")
+        items = {**order["items"], product_id: order["items"].get(product_id, 0) + (unclear[0][1] or 1)}
+        conn.execute("UPDATE orders SET unclear=? WHERE id=?", (json.dumps(unclear[1:]), order_id))
+        _write_items(conn, shop_id, order_id, items)
+        # 庫存這類檢查會重跑，這裡只留下「讀訊息時」還沒解決的疑問
+        fresh = {f.code for f in guard.check({**order, "items": {}}, {})} | {"stock", "big_qty", "duplicate", "unknown_product"}
+        doubts, dropped = [], False
+        for f in order["flags"]:
+            if f["code"] == "ambiguous" and not dropped:
+                dropped = True
+            elif f["code"] not in fresh:
+                doubts.append(Flag(**f))
+        _reprice(conn, shop_id, order_id, doubts)
+        log(conn, shop_id, order_id, "edited", "選了規格")
+
+
+def reopen(conn: sqlite3.Connection, shop_id: int, order_id: int) -> None:
+    """按錯了：把剛接的單退回去。已經收到錢的不行，要先把錢拿掉。"""
+    with db.tx(conn):
+        order = get(conn, shop_id, order_id)
+        if order["status"] != "awaiting" or order["received"]:
+            raise OrderError("這張單已經收到錢，不能退回")
+        for pid, qty in order["items"].items():
+            conn.execute("UPDATE products SET stock=stock+? WHERE id=? AND stock IS NOT NULL", (qty, pid))
+        conn.execute("UPDATE orders SET status='draft', code=NULL, confirmed_at=NULL WHERE id=?", (order_id,))
+        _reprice(conn, shop_id, order_id, [])
+        log(conn, shop_id, order_id, "reopened")
+
+
+def unship(conn: sqlite3.Connection, shop_id: int, order_id: int) -> None:
+    """按錯了：一天內可以把「已寄出」收回。"""
+    with db.tx(conn):
+        order = get(conn, shop_id, order_id)
+        if order["status"] != "shipped" or order["shipped_at"] < clock.days_ago(1):
+            raise OrderError("寄出超過一天，不能再改")
+        conn.execute("UPDATE orders SET status='paid', shipped_at=NULL, tracking='' WHERE id=?", (order_id,))
+        log(conn, shop_id, order_id, "unshipped")
+
+
+def ask_help(conn: sqlite3.Connection, shop_id: int, order_id: int) -> dict:
+    """長輩看不懂，請家人處理。家人存檔或確認後會自動取消這個標記。"""
+    with db.tx(conn):
+        order = get(conn, shop_id, order_id)
+        conn.execute("UPDATE orders SET needs_help=1 WHERE id=?", (order_id,))
+        log(conn, shop_id, order_id, "asked_help")
+        return order
 
 
 def _customer(conn: sqlite3.Connection, shop_id: int, order: dict) -> int:
@@ -270,7 +326,7 @@ def ship(conn: sqlite3.Connection, shop_id: int, order_id: int, tracking: str = 
         order = get(conn, shop_id, order_id)
         if order["status"] != "paid":
             raise OrderError("還沒收到錢，不能標記出貨")
-        conn.execute("UPDATE orders SET status='shipped', shipped_at=?, tracking=? WHERE id=?",
+        conn.execute("UPDATE orders SET status='shipped', shipped_at=?, tracking=?, needs_help=0 WHERE id=?",
                      (clock.iso(), tracking.strip()[:40], order_id))
         log(conn, shop_id, order_id, "shipped", tracking.strip()[:40])
 

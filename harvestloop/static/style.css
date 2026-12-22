@@ -176,3 +176,5 @@ details[open] summary::before { content: "－"; }
 .talk b { display: block; font-size: .8125rem; color: var(--soft); }
 .prose { max-width: 44rem; }
 .prose ul { padding-left: 1.2rem; }
+
+.shot { max-width: 300px; width: 100%; border: 1px solid var(--line); border-radius: 20px; justify-self: center; }

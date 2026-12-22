@@ -1,0 +1,12 @@
+{% extends "easy_base.html" %}
+{% macro item(href, words, count, unit, empty) %}<a class="b {{ 'none' if not count }}" href="{{ href }}">{{ caller() }}<span>{{ words }}</span><b>{{ count ~ unit if count else empty }}</b></a>{% endmacro %}
+{% block header %}<header><p>{{ shop.name }}</p><button class="b small" type="button" data-speak hidden>唸給我聽</button></header>{% endblock %}
+{% block main %}
+<h1 data-read>{% if new %}有 {{ new }} 個新的要看{% elif ship %}有 {{ ship }} 張要寄{% elif owed %}看看錢進來沒{% else %}今天都弄好了{% endif %}</h1>
+<nav class="menu" aria-label="要做什麼">
+{% call item('/easy/orders', '看新訂單', new, '', '沒有') %}<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 8h32v26H22l-9 8v-8H8z"/><path d="M16 18h16M16 26h10"/></svg>{% endcall %}
+{% call item('/easy/money', '錢進來沒', owed, '', '沒有') %}<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" aria-hidden="true"><circle cx="24" cy="24" r="18"/><path d="M30 18c-2-3-12-4-12 1s12 4 12 9-10 5-13 1M24 11v26" stroke-linecap="round"/></svg>{% endcall %}
+{% call item('/easy/ship', '寄東西', ship, '', '沒有') %}<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l18-9 18 9v19l-18 9-18-9z"/><path d="M6 15l18 9 18-9M24 24v19"/></svg>{% endcall %}
+<a class="b" href="/easy/add"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" aria-hidden="true"><path d="M5 14h9l4-6h12l4 6h9v26H5z"/><circle cx="24" cy="26" r="8"/></svg><span>放客人的照片</span></a>
+</nav>
+{% endblock %}

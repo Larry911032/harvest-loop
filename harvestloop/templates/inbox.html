@@ -24,6 +24,7 @@
   {% for d in drafts %}
   <form method="post" action="/app/drafts/{{ d.id }}" class="card cols draft" id="d{{ d.id }}">
     <div class="stack-s">
+      {% if d.needs_help %}<p class="flash bad">長輩看不懂，請你幫忙。存檔後會回到他的手機上。</p>{% endif %}
       <div class="row">{% if d.source == 'rebuy' %}<span class="tag rebuy">老客人回購</span>{% endif %}
         {% if d.source == 'line' %}<span class="tag">LINE</span>{% endif %}{% if d.source == 'image' %}<span class="tag">圖片</span>{% endif %}
         <span class="small soft">{{ d.sender }} {{ d.created_at|local }}</span></div>

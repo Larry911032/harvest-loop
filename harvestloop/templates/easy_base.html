@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}收成{% endblock %}</title>
+<link rel="stylesheet" href="/static/easy.css">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+{% block header %}<header><a class="b small" href="/easy">回首頁</a><button class="b small" type="button" data-speak hidden>唸給我聽</button></header>{% endblock %}
+<main class="{% block kind %}{% endblock %}">
+{% if flash %}<p class="note {{ 'bad' if flash[1] }}" role="status" data-read>{{ flash[0] }}</p>{% endif %}
+{% block main %}{% endblock %}
+</main>
+</body>
+</html>

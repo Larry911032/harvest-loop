@@ -1,0 +1,11 @@
+{% extends "easy_base.html" %}
+{% block kind %}act{% endblock %}
+{% block main %}
+<h1 data-read>{{ message.sender or '客人' }}說</h1>
+<p class="said" data-read>{{ message.body }}</p>
+<p>要回他的話，到 LINE 回。</p>
+<div class="bar" data-key="m{{ message.id }}"><div>
+<form method="post" action="/easy/messages/{{ message.id }}/seen"><button class="b go">看過了</button></form>
+<div class="pair"><form method="post" action="/easy/messages/{{ message.id }}/order"><button class="b">他要訂東西</button></form>
+<a class="b" href="/easy/orders?skip={{ skip }},m{{ message.id }}">等一下再看</a></div></div></div>
+{% endblock %}

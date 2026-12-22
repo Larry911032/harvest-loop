@@ -1,0 +1,10 @@
+{% extends "easy_base.html" %}
+{% block main %}
+<p class="tick" aria-hidden="true">✓</p>
+<h1 data-read>接好了。跟客人說要匯多少錢</h1>
+<p data-read>{{ order.name }}　{{ order.total|money }} 元</p>
+{% if ready %}<a class="b line" href="{{ line }}">用 LINE 跟客人說</a><p>字都寫好了，你只要選客人，按傳送。</p>
+{% else %}<p class="care">還沒填要匯到哪個帳號，請家人先幫忙弄。</p>{% endif %}
+<a class="b" href="/easy/orders">下一張</a>
+{% if order.status == 'awaiting' %}<form method="post" action="/easy/orders/{{ order.id }}/undo"><button class="b small">按錯了，退回去</button></form>{% endif %}
+{% endblock %}

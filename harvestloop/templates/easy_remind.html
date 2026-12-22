@@ -1,0 +1,7 @@
+{% extends "easy_base.html" %}
+{% block main %}
+<h1 data-read>要不要提醒{{ order.name }}？</h1><p data-read>他還有 {{ order.due|money }} 元沒付。</p>
+<a class="b line" href="{{ line }}">用 LINE 提醒他</a><p>字都寫好了，選他，按傳送。</p>
+<form method="post" action="/easy/money/{{ order.id }}/reminded"><button class="b">提醒過了，下一張</button></form>
+<a class="b small" href="/easy/money?skip={{ skip }},o{{ order.id }}">先不要提醒</a>
+{% endblock %}
